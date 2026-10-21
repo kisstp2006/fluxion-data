@@ -8,14 +8,14 @@
     .dependencies = .{
         // Varints, and the zigzag that keeps a small negative number small.
         .fluxion_encoding = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-encoding#b75ddbe321db87f8e49444c47c9ef943b7c37274",
-            .hash = "fluxion_encoding-0.2.0-09HveAtQBQAKHrUZaGRTVy9PhPE47PuDAJvEicKGesr5",
+            .url = "git+https://github.com/kisstp2006/fluxion-encoding#dfb1122bdb9270e0be9d724b8fdf4c1c72419f7e",
+            .hash = "fluxion_encoding-0.2.1-09HveARQBQBMs8-NuZfRxmHaxn6ClOE6J5wSc0VnsWgx",
         },
         // The fingerprint a schema is known by, and the checksum after the
         // payload.
         .fluxion_hash = .{
-            .url = "git+https://github.com/kisstp2006/fluxion-hash#b2f1f740ae567b5ce15713147a9eab484bc80bd9",
-            .hash = "fluxion_hash-0.2.1-Zu5200OjBgBp1KeI0Y12ZpzROuPEomiLELMvnQIOgKtG",
+            .url = "git+https://github.com/kisstp2006/fluxion-hash#980c80803bb1b50bf1f75f7a1706f1e34ca9910c",
+            .hash = "fluxion_hash-0.2.2-Zu520zyjBgAldrjqOpftn0zm6jIZIpwcjfxuuZCBF31i",
         },
     },
     .paths = .{
