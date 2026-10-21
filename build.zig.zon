@@ -3,7 +3,7 @@
 .{
     .name = .fluxion_data,
     .version = "0.1.0",
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.0",
     .fingerprint = 0xb3fb9ba2295e792,
     .dependencies = .{
         // Varints, and the zigzag that keeps a small negative number small.

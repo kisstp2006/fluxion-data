@@ -1,6 +1,6 @@
 # Fluxion Data
 
-A type, written down and read back. For Zig 0.16.
+A type, written down and read back. For Zig 0.17.
 
 | Module | What it is |
 | --- | --- |

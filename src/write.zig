@@ -10,6 +10,7 @@
 //! The rules are in the README, and this file is them.
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const Io = std.Io;
 
 const varint = @import("fluxion_encoding").varint;
@@ -27,7 +28,7 @@ pub fn value(w: *Io.Writer, comptime T: type, from: T) Io.Writer.Error!void {
             // numbers a program actually stores are small far more often
             // than they are not.
             if (info.bits <= 8) {
-                try w.writeByte(@bitCast(@as(std.meta.Int(info.signedness, 8), from)));
+                try w.writeByte(@bitCast(@as(@Int(info.signedness, 8), from)));
             } else {
                 var buffer: [varint.maxLen(T)]u8 = undefined;
                 // The buffer is the widest the type can need, so there is no
@@ -38,11 +39,11 @@ pub fn value(w: *Io.Writer, comptime T: type, from: T) Io.Writer.Error!void {
         },
 
         .float => |info| {
-            const Bits = std.meta.Int(.unsigned, info.bits);
+            const Bits = @Int(.unsigned, info.bits);
             try w.writeInt(Bits, @bitCast(from), .little);
         },
 
-        .@"enum" => |info| try value(w, info.tag_type, @intFromEnum(from)),
+        .@"enum" => |info| try value(w, info.tag_type, @backingInt(from)),
 
         .optional => |info| {
             if (from) |present| {
@@ -73,7 +74,7 @@ pub fn value(w: *Io.Writer, comptime T: type, from: T) Io.Writer.Error!void {
             if (info.layout == .@"packed") {
                 return value(w, info.backing_integer.?, @bitCast(from));
             }
-            inline for (info.fields) |field| {
+            inline for (fx_meta.structFields(info)) |field| {
                 try value(w, field.type, @field(from, field.name));
             }
         },
@@ -100,9 +101,9 @@ pub fn length(w: *Io.Writer, n: usize) Io.Writer.Error!void {
     try w.writeAll(buffer[0..written]);
 }
 
-fn indexOf(comptime info: std.builtin.Type.Union, comptime name: []const u8) usize {
+fn indexOf(comptime info: std.lang.Type.Union, comptime name: []const u8) usize {
     comptime {
-        for (info.fields, 0..) |field, i| {
+        for (fx_meta.unionFields(info), 0..) |field, i| {
             if (std.mem.eql(u8, field.name, name)) return i;
         }
         unreachable;

@@ -41,7 +41,7 @@ fn roundTrip(comptime T: type, value: T) !data.Decoded(T) {
 /// A file with a payload of the caller's choosing, for the cases the writer
 /// would never produce.
 fn fileFor(comptime T: type, payload: []const u8, checksum: bool) ![]u8 {
-    var out: std.ArrayListUnmanaged(u8) = .empty;
+    var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(testing.allocator);
     const gpa = testing.allocator;
 
@@ -292,7 +292,7 @@ test "reading a file as the wrong type is refused, and migration is a switch" {
 
 test "a file that is not one" {
     try testing.expectError(data.Error.NotFluxionData, data.schemaOf("short"));
-    try testing.expectError(data.Error.NotFluxionData, data.schemaOf(&[_]u8{0} ** 32));
+    try testing.expectError(data.Error.NotFluxionData, data.schemaOf(&@as([32]u8, @splat(0))));
 
     const wrong_version = try fileFor(Point, &.{ 0, 0, 0, 0, 0, 0, 0, 0 }, false);
     defer testing.allocator.free(wrong_version);

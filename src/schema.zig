@@ -25,6 +25,7 @@
 //! and elements - and everything else a program puts in a file is fine.
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const hashing = @import("fluxion_hash");
 
 /// The canonical description of `T`, as a string built at compile time.
@@ -71,13 +72,13 @@ pub fn allocates(comptime T: type) bool {
         .pointer => true,
         .@"struct" => |s| blk: {
             if (s.layout == .@"packed") break :blk false;
-            for (s.fields) |field| {
+            for (fx_meta.structFields(s)) |field| {
                 if (allocates(field.type)) break :blk true;
             }
             break :blk false;
         },
         .@"union" => |u| blk: {
-            for (u.fields) |field| {
+            for (fx_meta.unionFields(u)) |field| {
                 if (allocates(field.type)) break :blk true;
             }
             break :blk false;
@@ -106,13 +107,13 @@ pub fn minimumSize(comptime T: type) usize {
         .@"struct" => |s| blk: {
             if (s.layout == .@"packed") break :blk minimumSize(s.backing_integer.?);
             var total: usize = 0;
-            for (s.fields) |field| total += minimumSize(field.type);
+            for (fx_meta.structFields(s)) |field| total += minimumSize(field.type);
             break :blk total;
         },
         .@"union" => |u| blk: {
             // The tag, and then the smallest arm.
             var smallest: usize = std.math.maxInt(usize);
-            for (u.fields) |field| smallest = @min(smallest, minimumSize(field.type));
+            for (fx_meta.unionFields(u)) |field| smallest = @min(smallest, minimumSize(field.type));
             break :blk 1 + smallest;
         },
         else => unreachable,
@@ -139,7 +140,7 @@ pub fn check(comptime T: type) void {
                 if (i.bits > 128) refuse(T, "integers wider than 128 bits are not written");
             },
             .@"enum" => |e| {
-                if (!e.is_exhaustive) {
+                if (!(e.mode == .exhaustive)) {
                     refuse(T, "a non-exhaustive enum has values it does not name, and a file cannot say which");
                 }
                 check(e.tag_type);
@@ -173,7 +174,7 @@ pub fn check(comptime T: type) void {
                     check(s.backing_integer.?);
                     break :blk;
                 }
-                for (s.fields) |field| {
+                for (fx_meta.structFields(s)) |field| {
                     if (field.is_comptime) refuse(T, "a comptime field is not in the value, so it cannot be in the file");
                     check(field.type);
                 }
@@ -183,7 +184,7 @@ pub fn check(comptime T: type) void {
                 if (u.tag_type == null) {
                     refuse(T, "an untagged union does not know which arm it is holding, and neither would a reader");
                 }
-                for (u.fields) |field| check(field.type);
+                for (fx_meta.unionFields(u)) |field| check(field.type);
             },
             .void => refuse(T, "there is nothing to write"),
             else => refuse(T, "this is not a kind of value a file holds"),
@@ -202,7 +203,7 @@ fn written(comptime T: type) []const u8 {
         .float => |f| "f" ++ digits(f.bits),
         .@"enum" => |e| blk: {
             var out: []const u8 = "enum(" ++ written(e.tag_type) ++ "){";
-            for (e.fields, 0..) |field, i| {
+            for (fx_meta.enumFields(e), 0..) |field, i| {
                 if (i > 0) out = out ++ ",";
                 out = out ++ field.name;
             }
@@ -214,14 +215,14 @@ fn written(comptime T: type) []const u8 {
         .@"struct" => |s| blk: {
             if (s.layout == .@"packed") {
                 var out: []const u8 = "packed(" ++ written(s.backing_integer.?) ++ "){";
-                for (s.fields, 0..) |field, i| {
+                for (fx_meta.structFields(s), 0..) |field, i| {
                     if (i > 0) out = out ++ ",";
                     out = out ++ field.name ++ ":" ++ written(field.type);
                 }
                 break :blk out ++ "}";
             }
             var out: []const u8 = "struct{";
-            for (s.fields, 0..) |field, i| {
+            for (fx_meta.structFields(s), 0..) |field, i| {
                 if (i > 0) out = out ++ ",";
                 out = out ++ field.name ++ ":" ++ written(field.type);
             }
@@ -229,7 +230,7 @@ fn written(comptime T: type) []const u8 {
         },
         .@"union" => |u| blk: {
             var out: []const u8 = "union{";
-            for (u.fields, 0..) |field, i| {
+            for (fx_meta.unionFields(u), 0..) |field, i| {
                 if (i > 0) out = out ++ ",";
                 out = out ++ field.name ++ ":" ++ written(field.type);
             }

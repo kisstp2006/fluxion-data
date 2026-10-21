@@ -9,6 +9,7 @@
 //! program did not write is a file that may say anything.
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const Allocator = std.mem.Allocator;
 
 const varint = @import("fluxion_encoding").varint;
@@ -74,14 +75,14 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
 
         .int => |info| {
             if (info.bits <= 8) {
-                const wide: std.meta.Int(info.signedness, 8) = @bitCast(try cursor.byte());
+                const wide: @Int(info.signedness, 8) = @bitCast(try cursor.byte());
                 return std.math.cast(T, wide) orelse error.Overflow;
             }
             return cursor.number(T);
         },
 
         .float => |info| {
-            const Bits = std.meta.Int(.unsigned, info.bits);
+            const Bits = @Int(.unsigned, info.bits);
             const bytes = try cursor.take(@sizeOf(Bits));
             return @bitCast(std.mem.readInt(Bits, bytes[0..@sizeOf(Bits)], .little));
         },
@@ -120,7 +121,7 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
             // be as many squared.
             var built: usize = 0;
             errdefer freeFirst(gpa, T, &out, built);
-            inline for (info.fields) |field| {
+            inline for (fx_meta.structFields(info)) |field| {
                 @field(out, field.name) = try value(field.type, cursor, gpa);
                 built += 1;
             }
@@ -129,8 +130,8 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
 
         .@"union" => |info| {
             const index = try cursor.number(u64);
-            if (index >= info.fields.len) return error.BadUnion;
-            inline for (info.fields, 0..) |field, i| {
+            if (index >= fx_meta.unionFields(info).len) return error.BadUnion;
+            inline for (fx_meta.unionFields(info), 0..) |field, i| {
                 if (index == i) {
                     return @unionInit(T, field.name, try value(field.type, cursor, gpa));
                 }
@@ -172,7 +173,7 @@ fn slice(comptime Child: type, cursor: *Cursor, gpa: Allocator) Error![]Child {
 /// part of the way through it had filled.
 fn freeFirst(gpa: Allocator, comptime T: type, from: *const T, count: usize) void {
     if (comptime !schema.allocates(T)) return;
-    inline for (@typeInfo(T).@"struct".fields, 0..) |field, i| {
+    inline for (fx_meta.structFields(@typeInfo(T).@"struct"), 0..) |field, i| {
         if (i < count) free(gpa, field.type, @field(from, field.name));
     }
 }
@@ -192,7 +193,7 @@ pub fn free(gpa: Allocator, comptime T: type, from: T) void {
         .optional => |info| if (from) |present| free(gpa, info.child, present),
         .array => |info| for (from) |item| free(gpa, info.child, item),
         // A packed struct owns nothing: it is a number.
-        .@"struct" => |info| if (info.layout != .@"packed") inline for (info.fields) |field| {
+        .@"struct" => |info| if (info.layout != .@"packed") inline for (fx_meta.structFields(info)) |field| {
             free(gpa, field.type, @field(from, field.name));
         },
         .@"union" => switch (from) {
