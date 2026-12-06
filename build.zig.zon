@@ -8,7 +8,12 @@
     // None: the varints, the CRC-32 and the XXH64 fingerprint are the C
     // core's own (Code/Foundation/Serialization/Implementation/fluxion_data.c),
     // and the compile-time fingerprint is the standard library's XXH64.
-    .dependencies = .{},
+    .dependencies = .{
+        .fluxion_foundation = .{
+            .url = "git+https://github.com/kisstp2006/fluxion-foundation#e6d840da6883e2604f55a140177b3cc8814498c1",
+            .hash = "fluxion_foundation-0.1.0-mkzx8FxDAAC21koYy6Gfa0wpFwQV0-8AuOrBLZsegVpZ",
+        },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",

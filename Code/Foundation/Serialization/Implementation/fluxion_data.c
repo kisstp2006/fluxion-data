@@ -12,16 +12,6 @@
 
 #include <string.h>
 
-#if defined(__GNUC__) || defined(__clang__)
-# define FXD_LIKELY(x) __builtin_expect(!!(x), 1)
-# define FXD_UNLIKELY(x) __builtin_expect(!!(x), 0)
-# define FXD_INLINE static inline __attribute__((always_inline))
-#else
-# define FXD_LIKELY(x) (x)
-# define FXD_UNLIKELY(x) (x)
-# define FXD_INLINE static inline
-#endif
-
 #include "crc32_tables.inc"
 
 uint32_t fxd_abi_version(void) { return FX_DATA_ABI_VERSION; }
@@ -49,21 +39,21 @@ const char *fxd_status_name(int status) {
 
 /* ------------------------------------------------------------ little endian */
 
-FXD_INLINE uint32_t load32(const uint8_t *p) {
+static FX_ALWAYS_INLINE uint32_t load32(const uint8_t *p) {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
-FXD_INLINE uint64_t load64(const uint8_t *p) { return (uint64_t)load32(p) | (uint64_t)load32(p + 4) << 32; }
-FXD_INLINE void store16(uint8_t *p, uint16_t v) {
+static FX_ALWAYS_INLINE uint64_t load64(const uint8_t *p) { return (uint64_t)load32(p) | (uint64_t)load32(p + 4) << 32; }
+static FX_ALWAYS_INLINE void store16(uint8_t *p, uint16_t v) {
     p[0] = (uint8_t)v;
     p[1] = (uint8_t)(v >> 8);
 }
-FXD_INLINE void store32(uint8_t *p, uint32_t v) {
+static FX_ALWAYS_INLINE void store32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)v;
     p[1] = (uint8_t)(v >> 8);
     p[2] = (uint8_t)(v >> 16);
     p[3] = (uint8_t)(v >> 24);
 }
-FXD_INLINE void store64(uint8_t *p, uint64_t v) {
+static FX_ALWAYS_INLINE void store64(uint8_t *p, uint64_t v) {
     store32(p, (uint32_t)v);
     store32(p + 4, (uint32_t)(v >> 32));
 }
@@ -107,9 +97,9 @@ uint32_t fxd_crc32(const void *bytes, size_t length) { return fxd_crc32_update(0
 #define XXP4 UINT64_C(0x85EBCA77C2B2AE63)
 #define XXP5 UINT64_C(0x27D4EB2F165667C5)
 
-FXD_INLINE uint64_t rotl64(uint64_t x, unsigned r) { return (x << r) | (x >> (64 - r)); }
-FXD_INLINE uint64_t xx_round(uint64_t acc, uint64_t input) { return rotl64(acc + input * XXP2, 31) * XXP1; }
-FXD_INLINE uint64_t xx_merge(uint64_t h, uint64_t v) { return (h ^ xx_round(0, v)) * XXP1 + XXP4; }
+static FX_ALWAYS_INLINE uint64_t rotl64(uint64_t x, unsigned r) { return (x << r) | (x >> (64 - r)); }
+static FX_ALWAYS_INLINE uint64_t xx_round(uint64_t acc, uint64_t input) { return rotl64(acc + input * XXP2, 31) * XXP1; }
+static FX_ALWAYS_INLINE uint64_t xx_merge(uint64_t h, uint64_t v) { return (h ^ xx_round(0, v)) * XXP1 + XXP4; }
 
 uint64_t fxd_xxh64(const void *bytes, size_t length, uint64_t seed) {
     const uint8_t *p = (const uint8_t *)bytes;
@@ -159,7 +149,7 @@ uint64_t fxd_fingerprint(const char *description, size_t length) { return fxd_xx
 
 /* ------------------------------------------------------------------ zigzag */
 
-FXD_INLINE uint64_t mask64(uint32_t bits) { return bits >= 64 ? UINT64_MAX : ((UINT64_C(1) << bits) - 1); }
+static FX_ALWAYS_INLINE uint64_t mask64(uint32_t bits) { return bits >= 64 ? UINT64_MAX : ((UINT64_C(1) << bits) - 1); }
 
 uint64_t fxd_zigzag(int64_t value, uint32_t bits) {
     if (!bits || bits > 64) return 0;
@@ -173,7 +163,7 @@ int64_t fxd_unzigzag(uint64_t value, uint32_t bits) {
 }
 
 /* Mask (lo, hi) to `bits` of 1..128. */
-FXD_INLINE void mask128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
+static FX_ALWAYS_INLINE void mask128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
     if (bits <= 64) {
         *lo &= mask64(bits);
         *hi = 0;
@@ -209,8 +199,8 @@ void fxd_unzigzag128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
 
 /* ----------------------------------------------------------------- varints */
 
-FXD_INLINE size_t put_varint64(uint8_t *out, uint64_t v) {
-    if (FXD_LIKELY(v < 0x80)) {
+static FX_ALWAYS_INLINE size_t put_varint64(uint8_t *out, uint64_t v) {
+    if (FX_LIKELY(v < 0x80)) {
         out[0] = (uint8_t)v;
         return 1;
     }
@@ -223,7 +213,7 @@ FXD_INLINE size_t put_varint64(uint8_t *out, uint64_t v) {
     return n;
 }
 
-FXD_INLINE size_t put_varint128(uint8_t *out, uint64_t lo, uint64_t hi) {
+static FX_ALWAYS_INLINE size_t put_varint128(uint8_t *out, uint64_t lo, uint64_t hi) {
     if (!hi) return put_varint64(out, lo);
     size_t n = 0;
     while (hi || lo >= 0x80) {
@@ -250,10 +240,10 @@ size_t fxd_varint_size(uint64_t value) {
 /* An unsigned varint that must fit in `bits` (1..64). The shift stops
    growing once it is past the type, so endless 0x80 padding is read, as the
    format has always read it, without the shift wrapping. */
-FXD_INLINE int get_varint64(const uint8_t *p, size_t n, uint32_t bits, uint64_t *value, size_t *consumed) {
-    if (FXD_LIKELY(n != 0 && p[0] < 0x80)) {
+static FX_ALWAYS_INLINE int get_varint64(const uint8_t *p, size_t n, uint32_t bits, uint64_t *value, size_t *consumed) {
+    if (FX_LIKELY(n != 0 && p[0] < 0x80)) {
         uint64_t v = p[0];
-        if (FXD_UNLIKELY(bits < 7 && (v >> bits) != 0)) return FXD_OVERFLOW;
+        if (FX_UNLIKELY(bits < 7 && (v >> bits) != 0)) return FXD_OVERFLOW;
         *value = v;
         *consumed = 1;
         return FXD_OK;
@@ -278,7 +268,7 @@ FXD_INLINE int get_varint64(const uint8_t *p, size_t n, uint32_t bits, uint64_t 
     return FXD_TRUNCATED;
 }
 
-FXD_INLINE int get_varint128(const uint8_t *p, size_t n, uint32_t bits, uint64_t *lo, uint64_t *hi, size_t *consumed) {
+static FX_ALWAYS_INLINE int get_varint128(const uint8_t *p, size_t n, uint32_t bits, uint64_t *lo, uint64_t *hi, size_t *consumed) {
     uint64_t l = 0, h = 0;
     uint32_t shift = 0;
     for (size_t i = 0; i < n; ++i) {
@@ -318,14 +308,14 @@ int fxd_varint_get128(const uint8_t *bytes, size_t length, uint32_t bits, uint64
 /* ---------------------------------------------------------- integer fields */
 
 /* Does a sign-extended int64 fit in a signed integer of `bits`? */
-FXD_INLINE int fits_signed(int64_t v, uint32_t bits) {
+static FX_ALWAYS_INLINE int fits_signed(int64_t v, uint32_t bits) {
     if (bits >= 64) return 1;
     int64_t lo = -(INT64_C(1) << (bits - 1));
     int64_t hi = (INT64_C(1) << (bits - 1)) - 1;
     return v >= lo && v <= hi;
 }
 
-FXD_INLINE size_t encode_uint(uint8_t *out, uint64_t v, uint32_t bits) {
+static FX_ALWAYS_INLINE size_t encode_uint(uint8_t *out, uint64_t v, uint32_t bits) {
     if (bits <= 8) {
         out[0] = (uint8_t)v;
         return 1;
@@ -333,7 +323,7 @@ FXD_INLINE size_t encode_uint(uint8_t *out, uint64_t v, uint32_t bits) {
     return put_varint64(out, v);
 }
 
-FXD_INLINE size_t encode_int(uint8_t *out, int64_t v, uint32_t bits) {
+static FX_ALWAYS_INLINE size_t encode_int(uint8_t *out, int64_t v, uint32_t bits) {
     if (bits <= 8) {
         out[0] = (uint8_t)(int8_t)v;
         return 1;
@@ -387,8 +377,8 @@ size_t fxd_int_size(uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed)
     return fxd_encode_int128(scratch, lo, hi, bits, is_signed);
 }
 
-FXD_INLINE int decode_small(const uint8_t *p, size_t n, uint32_t bits, uint32_t is_signed, int64_t *out) {
-    if (FXD_UNLIKELY(n == 0)) return FXD_TRUNCATED;
+static FX_ALWAYS_INLINE int decode_small(const uint8_t *p, size_t n, uint32_t bits, uint32_t is_signed, int64_t *out) {
+    if (FX_UNLIKELY(n == 0)) return FXD_TRUNCATED;
     if (is_signed) {
         int64_t v = (int8_t)p[0];
         if (!fits_signed(v, bits)) return FXD_OVERFLOW;
@@ -401,7 +391,7 @@ FXD_INLINE int decode_small(const uint8_t *p, size_t n, uint32_t bits, uint32_t 
     return FXD_OK;
 }
 
-FXD_INLINE int decode_uint(const uint8_t *p, size_t n, uint32_t bits, uint64_t *value, size_t *consumed) {
+static FX_ALWAYS_INLINE int decode_uint(const uint8_t *p, size_t n, uint32_t bits, uint64_t *value, size_t *consumed) {
     if (bits <= 8) {
         int64_t v;
         int s = decode_small(p, n, bits, 0, &v);
@@ -413,7 +403,7 @@ FXD_INLINE int decode_uint(const uint8_t *p, size_t n, uint32_t bits, uint64_t *
     return get_varint64(p, n, bits, value, consumed);
 }
 
-FXD_INLINE int decode_int(const uint8_t *p, size_t n, uint32_t bits, int64_t *value, size_t *consumed) {
+static FX_ALWAYS_INLINE int decode_int(const uint8_t *p, size_t n, uint32_t bits, int64_t *value, size_t *consumed) {
     if (bits <= 8) {
         int s = decode_small(p, n, bits, 1, value);
         if (s) return s;
@@ -459,7 +449,7 @@ int fxd_decode_int128(const uint8_t *bytes, size_t length, uint32_t bits, uint32
     return FXD_OK;
 }
 
-FXD_INLINE int decode_count(const uint8_t *p, size_t n, size_t min_size, uint64_t *count, size_t *consumed) {
+static FX_ALWAYS_INLINE int decode_count(const uint8_t *p, size_t n, size_t min_size, uint64_t *count, size_t *consumed) {
     uint64_t claimed;
     size_t used;
     int s = get_varint64(p, n, 64, &claimed, &used);
@@ -490,7 +480,7 @@ int fxd_decode_arm(const uint8_t *bytes, size_t length, uint64_t arm_count, uint
 
 /* ------------------------------------------------------ runs of integers */
 
-FXD_INLINE uint64_t load_native(const uint8_t *p, size_t stride) {
+static FX_ALWAYS_INLINE uint64_t load_native(const uint8_t *p, size_t stride) {
     switch (stride) {
     case 1: return *p;
     case 2: { uint16_t v; memcpy(&v, p, 2); return v; }
@@ -499,7 +489,7 @@ FXD_INLINE uint64_t load_native(const uint8_t *p, size_t stride) {
     }
 }
 
-FXD_INLINE void store_native(uint8_t *p, size_t stride, uint64_t v) {
+static FX_ALWAYS_INLINE void store_native(uint8_t *p, size_t stride, uint64_t v) {
     switch (stride) {
     case 1: *p = (uint8_t)v; break;
     case 2: { uint16_t x = (uint16_t)v; memcpy(p, &x, 2); break; }
@@ -515,7 +505,7 @@ static int stride_ok(size_t stride, uint32_t bits) {
 
 /* The wire value of one element: the low `bits`, zigzagged if signed. For a
    width of eight or less this is the byte itself. */
-FXD_INLINE uint64_t wire_value(uint64_t raw, uint32_t bits, uint32_t is_signed) {
+static FX_ALWAYS_INLINE uint64_t wire_value(uint64_t raw, uint32_t bits, uint32_t is_signed) {
     uint64_t m = mask64(bits);
     if (bits <= 8) {
         if (!is_signed) return raw & m;
@@ -538,9 +528,9 @@ FXD_INLINE uint64_t wire_value(uint64_t raw, uint32_t bits, uint32_t is_signed) 
         if (small) {                                                                            \
             if (pos == capacity) break;                                                         \
             out[pos++] = (uint8_t)v;                                                            \
-        } else if (FXD_LIKELY(v < 0x80 && pos < capacity)) {                                    \
+        } else if (FX_LIKELY(v < 0x80 && pos < capacity)) {                                    \
             out[pos++] = (uint8_t)v;                                                            \
-        } else if (FXD_LIKELY(capacity - pos >= FXD_MAX_VARINT64_SIZE)) {                       \
+        } else if (FX_LIKELY(capacity - pos >= FXD_MAX_VARINT64_SIZE)) {                       \
             pos += put_varint64(out + pos, v);                                                  \
         } else {                                                                                \
             uint8_t tmp[FXD_MAX_VARINT64_SIZE];                                                 \
@@ -588,7 +578,7 @@ int fxd_encode_ints(uint8_t *out, size_t capacity, const void *values, size_t co
             if (status) break;                                                                   \
             v = (uint64_t)sv;                                                                    \
             ++pos;                                                                               \
-        } else if (FXD_LIKELY(pos < length && src[pos] < 0x80 && (bits >= 7))) {                 \
+        } else if (FX_LIKELY(pos < length && src[pos] < 0x80 && (bits >= 7))) {                 \
             v = src[pos++];                                                                      \
             if (SIGNED) v = (v >> 1) ^ (UINT64_C(0) - (v & 1));                                  \
         } else {                                                                                 \
@@ -734,9 +724,9 @@ static int writer_grow(fxd_writer *w, size_t additional) {
     return FXD_OK;
 }
 
-FXD_INLINE int writer_room(fxd_writer *w, size_t additional) {
-    if (FXD_UNLIKELY(w->status)) return w->status;
-    if (FXD_LIKELY(w->capacity - w->length >= additional)) return FXD_OK;
+static FX_ALWAYS_INLINE int writer_room(fxd_writer *w, size_t additional) {
+    if (FX_UNLIKELY(w->status)) return w->status;
+    if (FX_LIKELY(w->capacity - w->length >= additional)) return FXD_OK;
     return writer_grow(w, additional);
 }
 
@@ -773,7 +763,7 @@ static int write_encoded(fxd_writer *w, const uint8_t *tmp, size_t n) {
 int fxd_write_uint(fxd_writer *w, uint64_t value, uint32_t bits) {
     if (!w) return FXD_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    if (FXD_LIKELY(bits > 8 && bits <= 64 && w->capacity - w->length >= FXD_MAX_VARINT64_SIZE && !(value & ~mask64(bits)))) {
+    if (FX_LIKELY(bits > 8 && bits <= 64 && w->capacity - w->length >= FXD_MAX_VARINT64_SIZE && !(value & ~mask64(bits)))) {
         w->length += put_varint64(w->bytes + w->length, value);
         return FXD_OK;
     }
@@ -820,7 +810,7 @@ int fxd_write_f64(fxd_writer *w, double value) {
 int fxd_write_length(fxd_writer *w, uint64_t length) {
     if (!w) return FXD_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    if (FXD_LIKELY(w->capacity - w->length >= FXD_MAX_VARINT64_SIZE)) {
+    if (FX_LIKELY(w->capacity - w->length >= FXD_MAX_VARINT64_SIZE)) {
         w->length += put_varint64(w->bytes + w->length, length);
         return FXD_OK;
     }
