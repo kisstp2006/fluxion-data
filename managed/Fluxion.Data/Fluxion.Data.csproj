@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageId>Fluxion.Data</PackageId>
+    <Version>0.2.1</Version>
+    <Description>C# API for the Fluxion Data C core: the Fluxion Data binary format, field by field.</Description>
+    <!-- Where the shared library is: `zig build native` puts it in zig-out/bin (Windows) or zig-out/lib. -->
+    <FluxionDataNativeDir Condition="'$(FluxionDataNativeDir)' == '' and '$(OS)' == 'Windows_NT'">$(MSBuildThisFileDirectory)../../zig-out/bin</FluxionDataNativeDir>
+    <FluxionDataNativeDir Condition="'$(FluxionDataNativeDir)' == ''">$(MSBuildThisFileDirectory)../../zig-out/lib</FluxionDataNativeDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(FluxionDataNativeDir)/*fluxion_data.so;$(FluxionDataNativeDir)/*fluxion_data.dylib;$(FluxionDataNativeDir)/*fluxion_data.dll"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

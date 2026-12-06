@@ -26,7 +26,6 @@
 
 const std = @import("std");
 const fx_meta = @import("fx_meta.zig");
-const hashing = @import("fluxion_hash");
 
 /// The canonical description of `T`, as a string built at compile time.
 ///
@@ -40,16 +39,20 @@ pub fn describe(comptime T: type) []const u8 {
 
 /// The number a description is known by, which is what goes in the file.
 ///
-/// Sixty-four bits of xxHash over `describe`. A collision would mean reading
-/// one type's bytes as another's, which is why it is sixty-four and not
-/// thirty-two.
+/// Sixty-four bits of xxHash (XXH64, seed 0) over `describe`. A collision
+/// would mean reading one type's bytes as another's, which is why it is
+/// sixty-four and not thirty-two.
+///
+/// Worked out by the compiler, so it costs nothing at run time; the C core's
+/// `fxd_fingerprint` is the same function for a description a program only
+/// has at run time, and the tests hold the two to each other.
 pub fn fingerprint(comptime T: type) u64 {
     return comptime blk: {
         const text = describe(T);
         // The hash walks the description a few bytes at a time, and a type
         // of many fields has a long one.
         @setEvalBranchQuota(1000 + 64 * text.len);
-        break :blk hashing.hashBytes(text);
+        break :blk std.hash.XxHash64.hash(0, text);
     };
 }
 
@@ -255,6 +258,7 @@ fn digits(comptime n: usize) []const u8 {
 // -------------------------------------------------------------------------
 
 const testing = std.testing;
+const c = @import("c.zig").api;
 
 const Point = struct { x: f32, y: f32 };
 const Colour = enum(u8) { red, green, blue };
@@ -341,7 +345,8 @@ test "a fingerprint is the same number every time it is asked for" {
     // walk that depended on anything else would produce a file that a second
     // build could not read.
     try testing.expectEqual(fingerprint(Player), fingerprint(Player));
-    try testing.expectEqual(hashing.hashBytes(describe(Player)), fingerprint(Player));
+    const text = describe(Player);
+    try testing.expectEqual(c.fxd_fingerprint(text.ptr, text.len), fingerprint(Player));
 }
 
 test "a packed struct is described by its bits, not confused with them" {

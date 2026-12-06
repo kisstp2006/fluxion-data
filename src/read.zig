@@ -7,13 +7,21 @@
 //! left before a single one is allocated, every enum value against the members
 //! the enum has, and every union tag against the arms it has. A file this
 //! program did not write is a file that may say anything.
+//!
+//! The bytes are picked up by the C core (`include/fluxion_data.h`): every
+//! integer and its width check, every length and its plausibility check,
+//! every union arm, and a run of integers in one call.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const fx_meta = @import("fx_meta.zig");
 const Allocator = std.mem.Allocator;
 
-const varint = @import("fluxion_encoding").varint;
+const native = @import("c.zig");
+const c = native.api;
 const schema = @import("schema.zig");
+
+const little = builtin.cpu.arch.endian() == .little;
 
 pub const Error = error{
     /// The bytes ran out in the middle of a value.
@@ -49,13 +57,52 @@ pub const Cursor = struct {
         return (try self.take(1))[0];
     }
 
+    /// A varint of `T`, zigzagged if `T` is signed, whatever its width.
     pub fn number(self: *Cursor, comptime T: type) Error!T {
-        const decoded = varint.decode(T, self.bytes[self.at..]) catch |err| switch (err) {
-            error.UnexpectedEnd => return error.Truncated,
-            error.Overflow => return error.Overflow,
+        const info = @typeInfo(T).int;
+        // Wider than a byte, a field and a varint are the same thing.
+        if (info.bits > 8) return self.field(T);
+        var raw: u64 = undefined;
+        var used: usize = undefined;
+        try native.readStatus(c.fxd_varint_get(self.rest(), self.remaining(), info.bits, &raw, &used));
+        self.at += used;
+        return switch (info.signedness) {
+            .unsigned => @intCast(raw),
+            .signed => @intCast(c.fxd_unzigzag(raw, info.bits)),
         };
-        self.at += decoded.len;
-        return decoded.value;
+    }
+
+    /// An integer field of `T`, by the format's rule for its width: one
+    /// byte up to eight bits, a varint past that.
+    fn field(self: *Cursor, comptime T: type) Error!T {
+        const info = @typeInfo(T).int;
+        var used: usize = undefined;
+        if (info.bits <= 64) {
+            switch (info.signedness) {
+                .unsigned => {
+                    var v: u64 = undefined;
+                    try native.readStatus(c.fxd_decode_uint(self.rest(), self.remaining(), info.bits, &v, &used));
+                    self.at += used;
+                    return @intCast(v);
+                },
+                .signed => {
+                    var v: i64 = undefined;
+                    try native.readStatus(c.fxd_decode_int(self.rest(), self.remaining(), info.bits, &v, &used));
+                    self.at += used;
+                    return @intCast(v);
+                },
+            }
+        }
+        var lo: u64 = undefined;
+        var hi: u64 = undefined;
+        try native.readStatus(c.fxd_decode_int128(self.rest(), self.remaining(), info.bits, @intFromBool(info.signedness == .signed), &lo, &hi, &used));
+        self.at += used;
+        const wide: u128 = @as(u128, hi) << 64 | lo;
+        return @intCast(@as(@Int(info.signedness, 128), @bitCast(wide)));
+    }
+
+    fn rest(self: Cursor) [*c]const u8 {
+        return self.bytes.ptr + self.at;
     }
 };
 
@@ -74,11 +121,8 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
         },
 
         .int => |info| {
-            if (info.bits <= 8) {
-                const wide: @Int(info.signedness, 8) = @bitCast(try cursor.byte());
-                return std.math.cast(T, wide) orelse error.Overflow;
-            }
-            return cursor.number(T);
+            if (info.bits == 8) return @bitCast(try cursor.byte());
+            return cursor.field(T);
         },
 
         .float => |info| {
@@ -100,6 +144,10 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
 
         .array => |info| {
             var out: T = undefined;
+            if (comptime bulk(info.child)) {
+                try ints(info.child, cursor, &out);
+                return out;
+            }
             var built: usize = 0;
             errdefer for (out[0..built]) |item| free(gpa, info.child, item);
             while (built < info.len) : (built += 1) {
@@ -129,9 +177,12 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
         },
 
         .@"union" => |info| {
-            const index = try cursor.number(u64);
-            if (index >= fx_meta.unionFields(info).len) return error.BadUnion;
-            inline for (fx_meta.unionFields(info), 0..) |field, i| {
+            const arms = fx_meta.unionFields(info);
+            var index: u64 = undefined;
+            var used: usize = undefined;
+            try native.readStatus(c.fxd_decode_arm(cursor.rest(), cursor.remaining(), arms.len, &index, &used));
+            cursor.at += used;
+            inline for (arms, 0..) |field, i| {
                 if (index == i) {
                     return @unionInit(T, field.name, try value(field.type, cursor, gpa));
                 }
@@ -143,23 +194,56 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
     }
 }
 
-fn slice(comptime Child: type, cursor: *Cursor, gpa: Allocator) Error![]Child {
-    const claimed = try cursor.number(u64);
+/// Integers the C core reads as a run: any width up to 64 bits but eight,
+/// which is a byte and is copied.
+fn bulk(comptime Child: type) bool {
+    return switch (@typeInfo(Child)) {
+        .int => |info| info.bits != 8 and info.bits <= 64,
+        else => false,
+    };
+}
 
+fn ints(comptime Child: type, cursor: *Cursor, out: []Child) Error!void {
+    const info = @typeInfo(Child).int;
+    var done: usize = undefined;
+    var used: usize = undefined;
+    try native.readStatus(c.fxd_decode_ints(cursor.rest(), cursor.remaining(), out.ptr, out.len, @sizeOf(Child), info.bits, @intFromBool(info.signedness == .signed), &done, &used));
+    cursor.at += used;
+}
+
+fn slice(comptime Child: type, cursor: *Cursor, gpa: Allocator) Error![]Child {
     // A length is only believable if the bytes to fill it are still there.
     // Every element costs at least one byte except for a type with nothing
     // in it at all, and there is no such type here.
     const smallest = comptime @max(1, schema.minimumSize(Child));
-    if (claimed > cursor.remaining() / smallest) return error.TooManyElements;
+    var claimed: u64 = undefined;
+    var used: usize = undefined;
+    try native.readStatus(c.fxd_decode_count(cursor.rest(), cursor.remaining(), smallest, &claimed, &used));
+    cursor.at += used;
     const length: usize = @intCast(claimed);
 
-    if (Child == u8) {
-        const bytes = try cursor.take(length);
-        return gpa.dupe(u8, bytes);
+    switch (@typeInfo(Child)) {
+        .int => |info| if (info.bits == 8) {
+            const bytes = try cursor.take(length);
+            return @ptrCast(try gpa.dupe(u8, bytes));
+        },
+        .float => if (little) {
+            // The count was checked against whole floats, so they are there.
+            const bytes = try cursor.take(length * @sizeOf(Child));
+            const out = try gpa.alloc(Child, length);
+            @memcpy(std.mem.sliceAsBytes(out), bytes);
+            return out;
+        },
+        else => {},
     }
 
     const out = try gpa.alloc(Child, length);
     errdefer gpa.free(out);
+
+    if (comptime bulk(Child)) {
+        try ints(Child, cursor, out);
+        return out;
+    }
 
     var built: usize = 0;
     errdefer for (out[0..built]) |item| free(gpa, Child, item);

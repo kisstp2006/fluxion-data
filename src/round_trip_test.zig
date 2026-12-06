@@ -54,11 +54,10 @@ fn fileFor(comptime T: type, payload: []const u8, checksum: bool) ![]u8 {
     try out.appendSlice(gpa, payload);
 
     if (checksum) {
-        const hashing = @import("fluxion_hash");
-        var crc: hashing.Crc32 = .init();
-        crc.update(payload);
+        // The standard CRC-32, by the standard library rather than by the
+        // C core under test.
         var check: [4]u8 = undefined;
-        std.mem.writeInt(u32, &check, crc.final(), .little);
+        std.mem.writeInt(u32, &check, std.hash.Crc32.hash(payload), .little);
         try out.appendSlice(gpa, &check);
     }
     return out.toOwnedSlice(gpa);

@@ -1,6 +1,7 @@
 # Fluxion Data
 
-A type, written down and read back. For Zig 0.17.
+A type, written down and read back. A C core, with APIs for Zig 0.17, C#
+(.NET 10) and C3.
 
 | Module | What it is |
 | --- | --- |
@@ -141,16 +142,87 @@ exe_mod.addImport("fluxion_data", fluxion.module("fluxion_data"));
 const data = @import("fluxion_data");
 ```
 
-Two dependencies come with it, fetched the same way and needing nothing from
-you: [Fluxion Encoding](https://github.com/kisstp2006/fluxion-encoding), whose
-varints keep a small number small, and
-[Fluxion Hash](https://github.com/kisstp2006/fluxion-hash), whose xxHash is
-the fingerprint and whose CRC-32 is the checksum.
+It has no dependencies. The C core is compiled with the module, by Zig, and
+always optimised - a Debug build of your program still gets a fast encoder,
+and the Zig half stays Debug where the bugs would be yours. The fingerprint is
+XXH64 of the description, worked out at compile time by `std.hash.XxHash64`
+and at run time, for the other languages, by the core's own.
+
+## From C, from C#, and from C3
+
+The bytes are the C core's work: `include/fluxion_data.h` and
+`native/fluxion_data.c`, C11, one translation unit. What a type *is* stays
+with each language - in Zig it is the type, walked at compile time; from C
+the caller writes the fields in order, which is all the format is. The core
+keeps no state between calls, so any thread may call it.
+
+```c
+fxd_writer w;
+fxd_writer_init_alloc(&w, my_realloc, NULL);   // or fxd_writer_init_fixed
+size_t frame;
+fxd_write_frame_begin(&w, &frame);
+fxd_write_bytes(&w, "Ada", 3);
+fxd_write_uint(&w, 4096, 16);
+fxd_write_ints(&w, tiles, count, sizeof tiles[0], 32, 0);   // a run, in one call
+if (fxd_write_frame_end(&w, frame, fxd_fingerprint(desc, desc_len), 1) == FXD_OK) {
+    // w.bytes, w.length
+}
+
+fxd_reader r;
+if (fxd_reader_open(&r, file, length, expected, 1) == FXD_OK) {
+    const uint8_t *name; size_t name_length; uint64_t level;
+    fxd_read_bytes(&r, &name, &name_length);
+    fxd_read_uint(&r, 16, &level);
+}
+```
+
+Every call answers with an `fxd_status`, and a writer's first failure sticks,
+so a run of writes can be checked once at the end. A read that fails moves
+nothing. `fxd_schema_inspect` reads a description string - the same one
+`describe` gives in Zig - for its fingerprint and the smallest payload it can
+have, and `fxd_schema_skip` walks a payload by it without knowing the type,
+which is how a tool can check a file it was not built with.
+
+`zig build native` builds it as a shared library (`fluxion_data.dll`,
+`libfluxion_data.so`, `.dylib`) and a static one, with the header. The C#
+binding in `managed/Fluxion.Data` loads the shared one:
+
+```csharp
+using Fluxion.Data;
+
+using var w = new DataWriter();
+w.BeginFrame();
+w.String("Ada");
+w.U16(4096);
+w.EndFrame(FluxionData.Fingerprint(description));
+
+var r = DataReader.Open(w.Written, FluxionData.Fingerprint(description));
+string name = r.String();
+ushort level = r.U16();
+```
+
+A failure throws `DataException`, whose `Status` is the core's.
+
+The C3 module is `c3/fluxion_data.c3`, `module fluxion::data`, linked against
+the static library; a status comes back as a fault:
+
+```c3
+data::Writer w;
+w.init();
+defer w.free();
+w.begin_frame()!;
+w.write_string("Ada")!;
+w.write_uint(4096, 16)!;
+w.end_frame(data::fingerprint(DESCRIPTION))!;
+
+data::Reader r = data::open_reader(w.written(), data::fingerprint(DESCRIPTION))!;
+String name = r.read_string()!;
+```
 
 ## Where it sits
 
-The second tier of the Fluxion licence ladder: `BSL-1.0`, built on two
-tier-one libraries. That tier asks nothing of a binary built from it - no
+The second tier of the Fluxion licence ladder: `BSL-1.0`, standing on nothing
+but the standard library. That tier asks nothing of a binary built from it - no
 notice in an about-box, no file shipped alongside - which is what a format
 every other layer writes its files in should ask.
 
@@ -166,13 +238,29 @@ produce - a length of four billion, an enum value of seven where there are
 three members, a union arm nine - and the allocator the tests run on is the one
 that fails a test that leaks.
 
+The C core is held to the bytes the all-Zig library wrote before it: files
+from it are pinned in the suite as hex and must come out the same, every
+integer width from 1 to 128 is checked against a reference encoder at both
+edges, and the schema walker must agree with `decode` about which of a
+thousand random byte strings are a value. `zig build test-native` runs the C
+API from C, `zig build test-managed` the C# binding against the shared
+library, and `zig build test-c3` the C3 module.
+
 ## Build
 
 ```bash
-zig build test        # run the test suite
-zig build example     # save a game, load it, and migrate an older save
-zig build docs        # generate API docs into zig-out/docs
+zig build test          # run the test suite, and the C API from C
+zig build test-native   # the C API, from C
+zig build test-managed  # the C# binding, against the shared library (needs the .NET 10 SDK)
+zig build test-c3 -Dc3c=path/to/c3c   # the C3 module
+zig build native        # the shared and static libraries, and the header
+zig build example       # save a game, load it, and migrate an older save
+zig build bench         # encoding and decoding timed; -- --out data.json writes fluxion-bench-v1
+zig build bench-exe     # the same benchmark, installed as zig-out/bin/fluxion-data-bench
+zig build docs          # generate API docs into zig-out/docs
 ```
+
+`native/crc32_tables.inc` is generated by `tools/generate_crc_tables.py`.
 
 ## Licence
 

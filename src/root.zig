@@ -50,12 +50,17 @@
 //!
 //! Nothing here allocates except through the allocator it is handed, and a
 //! type with no slice in it needs no allocator at all - see `decodeFixed`.
+//!
+//! The bytes themselves are the C core's (`include/fluxion_data.h`, also
+//! what the C#, C3 and C bindings call): this module is the compile-time
+//! walk over a Zig type that decides which of its functions to call.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const hashing = @import("fluxion_hash");
+const native = @import("c.zig");
+const c = native.api;
 
 pub const schema = @import("schema.zig");
 pub const write = @import("write.zig");
@@ -141,15 +146,13 @@ pub fn encode(
     };
     const bytes = payload.written();
 
-    try w.writeAll(&magic);
-    try w.writeByte(format_version);
-    try w.writeByte(if (options.checksum) 1 else 0);
-    try w.writeInt(u64, comptime fingerprintOf(T), .little);
+    var header: [header_size]u8 = undefined;
+    const flags: u32 = if (options.checksum) c.FXD_FLAG_CHECKSUM else 0;
+    _ = c.fxd_header_write(&header, header.len, comptime fingerprintOf(T), flags);
+    try w.writeAll(&header);
     try w.writeAll(bytes);
     if (options.checksum) {
-        var crc: hashing.Crc32 = .init();
-        crc.update(bytes);
-        try w.writeInt(u32, crc.final(), .little);
+        try w.writeInt(u32, c.fxd_crc32(bytes.ptr, bytes.len), .little);
     }
 }
 
@@ -160,13 +163,22 @@ pub fn encodeAlloc(
     value: T,
     options: Options,
 ) Allocator.Error![]u8 {
+    // One buffer, written once: room for the header, the payload straight
+    // after it, room for the checksum, and then the C core fills in the
+    // header and the CRC around what is there.
     var out: Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
-    encode(gpa, &out.writer, T, value, options) catch |err| switch (err) {
-        error.WriteFailed => return error.OutOfMemory,
-        error.OutOfMemory => return error.OutOfMemory,
-    };
+    const tail: usize = if (options.checksum) c.FXD_CHECKSUM_SIZE else 0;
+    fill(&out.writer, T, value, tail) catch return error.OutOfMemory;
+    const file = out.written();
+    _ = c.fxd_frame_seal(file.ptr, file.len, comptime fingerprintOf(T), @intFromBool(options.checksum));
     return out.toOwnedSlice();
+}
+
+fn fill(w: *Io.Writer, comptime T: type, value: T, tail: usize) Io.Writer.Error!void {
+    try w.splatByteAll(0, header_size);
+    try write.value(w, T, value);
+    try w.splatByteAll(0, tail);
 }
 
 /// Write straight into a file at `path`, made or truncated.
@@ -196,27 +208,27 @@ pub fn writeFile(
 /// This is the whole of migration: compare it against `fingerprintOf` for
 /// each type this program knows, and read with the one that matches.
 pub fn schemaOf(bytes: []const u8) Error!u64 {
-    const head = try readHeader(bytes);
-    return head.fingerprint;
+    // Fourteen bytes looked at, which is less work than the call into the
+    // core would be: this is `fxd_header_read`, and the tests hold the two
+    // to the same answers.
+    if (bytes.len < header_size or !std.mem.eql(u8, bytes[0..4], &magic)) return error.NotFluxionData;
+    if (bytes[4] != format_version) return error.UnsupportedVersion;
+    return std.mem.readInt(u64, bytes[6..14], .little);
 }
 
 /// Read a value out of a whole file's bytes.
 pub fn decode(gpa: Allocator, comptime T: type, bytes: []const u8) Error!Decoded(T) {
-    const head = try readHeader(bytes);
-    if (head.fingerprint != comptime fingerprintOf(T)) return error.SchemaMismatch;
+    // Header, schema, and checksum if there is one, in that order.
+    var payload: [*c]const u8 = undefined;
+    var payload_len: usize = undefined;
+    try frame(c.fxd_frame_open(bytes.ptr, bytes.len, comptime fingerprintOf(T), 1, &payload, &payload_len, null));
 
-    var payload = bytes[header_size..];
-    if (head.checksum) {
-        if (payload.len < 4) return error.Truncated;
-        const stated = std.mem.readInt(u32, payload[payload.len - 4 ..][0..4], .little);
-        payload = payload[0 .. payload.len - 4];
-        var crc: hashing.Crc32 = .init();
-        crc.update(payload);
-        if (crc.final() != stated) return error.BadChecksum;
-    }
-
-    var cursor: read.Cursor = .{ .bytes = payload };
+    var cursor: read.Cursor = .{ .bytes = payload[0..payload_len] };
     return .{ .value = try read.value(T, &cursor, gpa) };
+}
+
+fn frame(status: c_int) Error!void {
+    native.frameStatus(status) catch |err| return err;
 }
 
 /// Read a type that has no slice in it, and so needs no allocator.
@@ -247,21 +259,6 @@ pub fn readFile(
     const bytes = try Io.Dir.cwd().readFileAlloc(io, path, gpa, limit);
     defer gpa.free(bytes);
     return decode(gpa, T, bytes);
-}
-
-const Header = struct {
-    fingerprint: u64,
-    checksum: bool,
-};
-
-fn readHeader(bytes: []const u8) Error!Header {
-    if (bytes.len < header_size) return error.NotFluxionData;
-    if (!std.mem.eql(u8, bytes[0..4], &magic)) return error.NotFluxionData;
-    if (bytes[4] != format_version) return error.UnsupportedVersion;
-    return .{
-        .fingerprint = std.mem.readInt(u64, bytes[6..14], .little),
-        .checksum = bytes[5] & 1 != 0,
-    };
 }
 
 /// An allocator that refuses, for `decodeFixed`: nothing in a type without a
@@ -296,4 +293,5 @@ test {
     _ = write;
     _ = read;
     _ = @import("round_trip_test.zig");
+    _ = @import("native_test.zig");
 }
