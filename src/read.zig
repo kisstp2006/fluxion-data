@@ -8,7 +8,7 @@
 //! the enum has, and every union tag against the arms it has. A file this
 //! program did not write is a file that may say anything.
 //!
-//! The bytes are picked up by the C core (`include/fluxion_data.h`): every
+//! The bytes are picked up by the C core (`fluxion_data.h`): every
 //! integer and its width check, every length and its plausibility check,
 //! every union arm, and a run of integers in one call.
 

@@ -122,25 +122,26 @@ fn coreLibrary(
         .link_libc = !static and target.result.os.tag != .freestanding,
         .pic = true,
     });
-    m.addIncludePath(b.path("include"));
-    m.addIncludePath(b.path("native"));
+    const dir = "Code/Foundation/Serialization/";
+    m.addIncludePath(b.path(dir));
+    m.addIncludePath(b.path(dir ++ "Implementation"));
     // What the C takes from the C library where it has none.
-    if (static or target.result.os.tag == .freestanding) m.addIncludePath(b.path("native/freestanding"));
-    m.addCSourceFile(.{ .file = b.path("native/fluxion_data.c"), .flags = if (linkage == .dynamic) c_shared_flags else c_flags });
+    if (static or target.result.os.tag == .freestanding) m.addIncludePath(b.path(dir ++ "Implementation/freestanding"));
+    m.addCSourceFile(.{ .file = b.path(dir ++ "Implementation/fluxion_data.c"), .flags = if (linkage == .dynamic) c_shared_flags else c_flags });
     const lib = b.addLibrary(.{ .name = name, .linkage = linkage, .root_module = m });
-    lib.installHeader(b.path("include/fluxion_data.h"), "fluxion_data.h");
+    lib.installHeader(b.path(dir ++ "fluxion_data.h"), "fluxion_data.h");
     return lib;
 }
 
 /// The library's C API as Zig sees it: its header translated.
 fn cApi(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *std.Build.Module {
     const translate = b.addTranslateC(.{
-        .root_source_file = b.path("include/fluxion_data.h"),
+        .root_source_file = b.path("Code/Foundation/Serialization/fluxion_data.h"),
         .target = target,
         .optimize = optimize,
         .link_libc = target.result.os.tag != .freestanding,
     });
-    translate.addIncludePath(b.path("include"));
+    translate.addIncludePath(b.path("Code/Foundation/Serialization"));
     return translate.createModule();
 }
 
@@ -164,8 +165,8 @@ fn addNative(
 
     // zig build test-native: the C API from C.
     const c_test_mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
-    c_test_mod.addIncludePath(b.path("include"));
-    c_test_mod.addCSourceFile(.{ .file = b.path("tests/native_c.c"), .flags = c_flags });
+    c_test_mod.addIncludePath(b.path("Code/Foundation/Serialization"));
+    c_test_mod.addCSourceFile(.{ .file = b.path("UnitTests/FoundationTest/Serialization/native_c.c"), .flags = c_flags });
     c_test_mod.linkLibrary(static);
     const c_test = b.addExecutable(.{ .name = "fluxion-data-c-tests", .root_module = c_test_mod });
     const run_c_test = b.addRunArtifact(c_test);
@@ -177,7 +178,7 @@ fn addNative(
     // zig build test-managed: the C# binding against the shared library.
     const dotnet = b.option([]const u8, "dotnet", "Path to the .NET SDK's dotnet") orelse "dotnet";
     const managed = b.addSystemCommand(&.{ dotnet, "run", "--project" });
-    managed.addFileArg(b.path("managed/Fluxion.Data.Tests/Fluxion.Data.Tests.csproj"));
+    managed.addFileArg(b.path("UnitTests/FoundationTest/Serialization/Fluxion.Data.Tests/Fluxion.Data.Tests.csproj"));
     managed.addArgs(&.{ "--configuration", "Release" });
     // The directory the shared library was built into, wherever that is.
     managed.addDirectoryArg2(shared.getEmittedBin().dirname(), .{ .prefix = "--property:FluxionDataNativeDir=", .make_absolute = true });
@@ -187,8 +188,8 @@ fn addNative(
     // library. c3c is looked for on PATH unless -Dc3c says where.
     const c3c = b.option([]const u8, "c3c", "Path to the C3 compiler (c3c)") orelse "c3c";
     const c3 = b.addSystemCommand(&.{ c3c, "compile-test", "--test-quiet" });
-    c3.addFileArg2(b.path("c3/fluxion_data.c3"), .{ .make_absolute = true });
-    c3.addFileArg2(b.path("c3/tests/fluxion_data_test.c3"), .{ .make_absolute = true });
+    c3.addFileArg2(b.path("Code/Foundation/Serialization/C3/fluxion_data.c3"), .{ .make_absolute = true });
+    c3.addFileArg2(b.path("UnitTests/FoundationTest/Serialization/fluxion_data_test.c3"), .{ .make_absolute = true });
     c3.addArg("-l");
     c3.addFileArg2(static.getEmittedBin(), .{ .make_absolute = true });
     c3.addArg("--obj-out");

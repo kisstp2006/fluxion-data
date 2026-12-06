@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSL-1.0
 <*
  Fluxion Data for C3: the binary format of a Fluxion Data file, through its
- C core (include/fluxion_data.h). Link the static library
+ C core (../fluxion_data.h). Link the static library
  (`zig build native` -> zig-out/lib/fluxion_data_static.lib or
  libfluxion_data_static.a) or the shared one.
 
@@ -9,7 +9,7 @@
  in the order its schema gives; a whole file is a frame around it:
 
  ```c3
- import fluxion::data;
+ import fluxion::foundation::data;
 
  data::Writer w;
  w.init();
@@ -27,7 +27,7 @@
  Every fallible function returns an Optional whose excuse names what the C
  core said: `data::TRUNCATED`, `data::BAD_CHECKSUM` and the rest.
 *>
-module fluxion::data;
+module fluxion::foundation::data;
 import libc;
 
 // ------------------------------------------------------------------- C ABI

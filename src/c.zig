@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSL-1.0
 
-//! The C core as Zig sees it: `include/fluxion_data.h`, translated. Every
+//! The C core as Zig sees it: `fluxion_data.h`, translated. Every
 //! byte the format puts down or picks up - varints, zigzag, integer widths,
 //! lengths, union arms, header, checksum - is done there; this side walks
 //! the Zig type at compile time and calls it.

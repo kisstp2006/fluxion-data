@@ -8,6 +8,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Fluxion.Data/Fluxion.Data.csproj" />
+    <ProjectReference Include="../../../../Code/Foundation/Serialization/Managed/Fluxion.Data/Fluxion.Data.csproj" />
   </ItemGroup>
 </Project>

@@ -51,7 +51,7 @@
 //! Nothing here allocates except through the allocator it is handed, and a
 //! type with no slice in it needs no allocator at all - see `decodeFixed`.
 //!
-//! The bytes themselves are the C core's (`include/fluxion_data.h`, also
+//! The bytes themselves are the C core's (`fluxion_data.h`, also
 //! what the C#, C3 and C bindings call): this module is the compile-time
 //! walk over a Zig type that decides which of its functions to call.
 

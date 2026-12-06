@@ -6,15 +6,15 @@
     .minimum_zig_version = "0.17.0",
     .fingerprint = 0xb3fb9ba2295e792,
     // None: the varints, the CRC-32 and the XXH64 fingerprint are the C
-    // core's own (native/fluxion_data.c), and the compile-time fingerprint
-    // is the standard library's XXH64.
+    // core's own (Code/Foundation/Serialization/Implementation/fluxion_data.c),
+    // and the compile-time fingerprint is the standard library's XXH64.
     .dependencies = .{},
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "Code",
         "src",
-        "include",
-        "native",
+        "UnitTests",
         "examples",
         "README.md",
         "LICENSE",

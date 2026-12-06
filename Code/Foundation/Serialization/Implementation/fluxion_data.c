@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSL-1.0 */
 /*
  * Fluxion Data, the C core: the byte format of a Fluxion Data file.
- * See include/fluxion_data.h for the contract of every function here.
+ * See ../fluxion_data.h for the contract of every function here.
  *
  * Word-at-a-time throughout: a varint is a 7-bit shift loop over a
  * uint64_t (two of them for 128 bits), the CRC-32 is slicing-by-8, and a

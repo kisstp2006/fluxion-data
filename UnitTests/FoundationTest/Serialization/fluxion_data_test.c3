@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSL-1.0
 // The C3 module against bytes the Zig module writes, and every way a file
 // can be wrong. Run with `zig build test-c3 -Dc3c=<path to c3c>`.
-module fluxion::data::tests;
-import fluxion::data;
+module fluxion::foundation::data::tests;
+import fluxion::foundation::data;
 import std::core::test;
 
 const String PLAYER_SCHEMA = "struct{name:[]u8,level:u16,at:struct{x:f32,y:f32},tint:enum(u8){red,green,blue},carrying:?u32,scores:[3]i16,shapes:[]union{circle:f32,box:struct{x:f32,y:f32},nothing:bool}}";

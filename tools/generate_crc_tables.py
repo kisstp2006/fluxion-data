@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSL-1.0
-"""Writes native/crc32_tables.inc: the eight 256-entry tables of a
-slicing-by-8 CRC-32 (polynomial 0xEDB88320, reflected)."""
+"""Writes Code/Foundation/Serialization/Implementation/crc32_tables.inc: the
+eight 256-entry tables of a slicing-by-8 CRC-32 (polynomial 0xEDB88320, reflected)."""
 import pathlib
 
 POLY = 0xEDB88320
@@ -23,5 +23,5 @@ for k in range(8):
         lines.append("        " + ", ".join("0x%08Xu" % v for v in t[k][row:row + 8]) + ",")
     lines.append("    },")
 lines.append("};")
-out = pathlib.Path(__file__).resolve().parent.parent / "native" / "crc32_tables.inc"
+out = pathlib.Path(__file__).resolve().parent.parent / "Code/Foundation/Serialization/Implementation/crc32_tables.inc"
 out.write_text("\n".join(lines) + "\n", newline="\n")

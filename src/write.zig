@@ -8,7 +8,7 @@
 //! can be read back.
 //!
 //! The rules are in the README. The walk is here; the bytes are the C
-//! core's (`include/fluxion_data.h`): every integer, length and union arm is
+//! core's (`fluxion_data.h`): every integer, length and union arm is
 //! put down by it, straight into the writer's buffer when there is room, and
 //! a run of integers - a tile map's, a mesh's indices - in one call.
 

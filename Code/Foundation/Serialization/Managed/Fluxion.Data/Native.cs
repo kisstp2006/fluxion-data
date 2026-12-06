@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Fluxion.Data;
 
-/// <summary>include/fluxion_data.h, one for one.</summary>
+/// <summary>Code/Foundation/Serialization/fluxion_data.h, one for one.</summary>
 internal static unsafe partial class Native
 {
     private const string Lib = "fluxion_data";
