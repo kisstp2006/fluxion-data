@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSL-1.0 */
-/* What the C core takes from <string.h> where there is no C library -
-   wasm32-freestanding, a browser build - each of which the compiler's own
-   runtime supplies there. */
+/* What the C core takes from <string.h> when it is built without a C library -
+   the static core everywhere, and wasm32-freestanding - each of which the
+   program it is linked into (or the compiler's runtime) supplies. */
 #ifndef FX_DATA_FREESTANDING_STRING_H
 #define FX_DATA_FREESTANDING_STRING_H
 #include <stddef.h>

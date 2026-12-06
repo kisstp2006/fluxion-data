@@ -110,16 +110,22 @@ fn coreLibrary(
     name: []const u8,
     linkage: std.builtin.LinkMode,
 ) *std.Build.Step.Compile {
+    // The static core needs nothing from the C library but memcpy, memset
+    // and memcmp, which the program it is linked into supplies. So it is
+    // built without one: a consumer's C library settings (the Android NDK's
+    // libc file) do not reach a dependency's own library, and with no C
+    // library to find there is nothing for them to miss.
+    const static = linkage == .static;
     const m = b.createModule(.{
         .target = target,
         .optimize = optimize,
-        .link_libc = target.result.os.tag != .freestanding,
+        .link_libc = !static and target.result.os.tag != .freestanding,
         .pic = true,
     });
     m.addIncludePath(b.path("include"));
     m.addIncludePath(b.path("native"));
-    // What the C takes from the C library where there is none: wasm32-freestanding.
-    if (target.result.os.tag == .freestanding) m.addIncludePath(b.path("native/freestanding"));
+    // What the C takes from the C library where it has none.
+    if (static or target.result.os.tag == .freestanding) m.addIncludePath(b.path("native/freestanding"));
     m.addCSourceFile(.{ .file = b.path("native/fluxion_data.c"), .flags = if (linkage == .dynamic) c_shared_flags else c_flags });
     const lib = b.addLibrary(.{ .name = name, .linkage = linkage, .root_module = m });
     lib.installHeader(b.path("include/fluxion_data.h"), "fluxion_data.h");
