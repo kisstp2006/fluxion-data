@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Fluxion.Data;
 
-/// <summary>What a call into the C core can answer, as fxd_status.</summary>
+/// <summary>What a call into the C core can answer, as fx_data_status.</summary>
 public enum DataStatus
 {
     Ok = 0,
@@ -55,23 +55,23 @@ public static unsafe class FluxionData
     public const byte FormatVersion = 1;
     public static ReadOnlySpan<byte> Magic => "FXDT"u8;
 
-    public static uint AbiVersion => Native.fxd_abi_version();
+    public static uint AbiVersion => Native.fx_data_abi_version();
 
-    public static string StatusName(DataStatus status) => Marshal.PtrToStringUTF8((nint)Native.fxd_status_name((int)status)) ?? "";
+    public static string StatusName(DataStatus status) => Marshal.PtrToStringUTF8((nint)Native.fx_data_status_name((int)status)) ?? "";
 
     public static uint Crc32(ReadOnlySpan<byte> bytes)
     {
-        fixed (byte* p = bytes) return Native.fxd_crc32(p, (nuint)bytes.Length);
+        fixed (byte* p = bytes) return Native.fx_data_crc32(p, (nuint)bytes.Length);
     }
 
     public static uint Crc32(uint crc, ReadOnlySpan<byte> more)
     {
-        fixed (byte* p = more) return Native.fxd_crc32_update(crc, p, (nuint)more.Length);
+        fixed (byte* p = more) return Native.fx_data_crc32_update(crc, p, (nuint)more.Length);
     }
 
     public static ulong XxHash64(ReadOnlySpan<byte> bytes, ulong seed = 0)
     {
-        fixed (byte* p = bytes) return Native.fxd_xxh64(p, (nuint)bytes.Length, seed);
+        fixed (byte* p = bytes) return Native.fx_data_xxh64(p, (nuint)bytes.Length, seed);
     }
 
     /// <summary>The number a schema description is known by, as the Zig
@@ -80,14 +80,14 @@ public static unsafe class FluxionData
 
     public static ulong Fingerprint(ReadOnlySpan<byte> description)
     {
-        fixed (byte* p = description) return Native.fxd_fingerprint(p, (nuint)description.Length);
+        fixed (byte* p = description) return Native.fx_data_fingerprint(p, (nuint)description.Length);
     }
 
     /// <summary>Which schema a file holds, without decoding any of it.</summary>
     public static ulong SchemaOf(ReadOnlySpan<byte> file)
     {
         ulong fingerprint;
-        fixed (byte* p = file) Status.Check(Native.fxd_header_read(p, (nuint)file.Length, &fingerprint, null));
+        fixed (byte* p = file) Status.Check(Native.fx_data_header_read(p, (nuint)file.Length, &fingerprint, null));
         return fingerprint;
     }
 
@@ -99,7 +99,7 @@ public static unsafe class FluxionData
         nuint length;
         fixed (byte* p = file)
         {
-            Status.Check(Native.fxd_frame_open(p, (nuint)file.Length, expected, 1, &payload, &length, null));
+            Status.Check(Native.fx_data_frame_open(p, (nuint)file.Length, expected, 1, &payload, &length, null));
             int start = (int)(payload - p);
             return new Range(start, start + (int)length);
         }
@@ -108,8 +108,8 @@ public static unsafe class FluxionData
     public static SchemaInfo Inspect(string description)
     {
         byte[] text = Encoding.UTF8.GetBytes(description);
-        Native.fxd_schema_info info;
-        fixed (byte* p = text) Status.Check(Native.fxd_schema_inspect(p, (nuint)text.Length, &info));
+        Native.fx_data_schema_info info;
+        fixed (byte* p = text) Status.Check(Native.fx_data_schema_inspect(p, (nuint)text.Length, &info));
         return new SchemaInfo(info.fingerprint, info.minimum_size, info.allocates != 0, info.depth);
     }
 
@@ -121,7 +121,7 @@ public static unsafe class FluxionData
         nuint consumed;
         fixed (byte* d = text)
         fixed (byte* p = payload)
-            Status.Check(Native.fxd_schema_skip(d, (nuint)text.Length, p, (nuint)payload.Length, enumsAreDense ? 1u : 0u, &consumed));
+            Status.Check(Native.fx_data_schema_skip(d, (nuint)text.Length, p, (nuint)payload.Length, enumsAreDense ? 1u : 0u, &consumed));
         return (int)consumed;
     }
 }
@@ -135,13 +135,13 @@ public static unsafe class Varint
     public static int Encode(Span<byte> output, ulong value)
     {
         if (output.Length < 10) throw new DataException(DataStatus.NoSpace);
-        fixed (byte* p = output) return (int)Native.fxd_varint_put(p, value);
+        fixed (byte* p = output) return (int)Native.fx_data_varint_put(p, value);
     }
 
-    public static int Size(ulong value) => (int)Native.fxd_varint_size(value);
+    public static int Size(ulong value) => (int)Native.fx_data_varint_size(value);
 
-    public static ulong Zigzag(long value, int bits = 64) => Native.fxd_zigzag(value, (uint)bits);
-    public static long Unzigzag(ulong value, int bits = 64) => Native.fxd_unzigzag(value, (uint)bits);
+    public static ulong Zigzag(long value, int bits = 64) => Native.fx_data_zigzag(value, (uint)bits);
+    public static long Unzigzag(ulong value, int bits = 64) => Native.fx_data_unzigzag(value, (uint)bits);
 
     /// <summary>An integer field of <paramref name="bits"/>, signed or not.</summary>
     public static int EncodeField(Span<byte> output, Int128 value, int bits, bool signed)
@@ -149,7 +149,7 @@ public static unsafe class Varint
         Span<byte> tmp = stackalloc byte[MaxLength];
         UInt128 raw = (UInt128)value;
         nuint n;
-        fixed (byte* p = tmp) n = Native.fxd_encode_int128(p, (ulong)raw, (ulong)(raw >> 64), (uint)bits, signed ? 1u : 0u);
+        fixed (byte* p = tmp) n = Native.fx_data_encode_int128(p, (ulong)raw, (ulong)(raw >> 64), (uint)bits, signed ? 1u : 0u);
         if (n == 0) throw new DataException(DataStatus.InvalidArgument);
         if ((int)n > output.Length) throw new DataException(DataStatus.NoSpace);
         tmp[..(int)n].CopyTo(output);
@@ -160,7 +160,7 @@ public static unsafe class Varint
     {
         ulong lo, hi;
         nuint used;
-        fixed (byte* p = bytes) Status.Check(Native.fxd_decode_int128(p, (nuint)bytes.Length, (uint)bits, signed ? 1u : 0u, &lo, &hi, &used));
+        fixed (byte* p = bytes) Status.Check(Native.fx_data_decode_int128(p, (nuint)bytes.Length, (uint)bits, signed ? 1u : 0u, &lo, &hi, &used));
         return ((Int128)(((UInt128)hi << 64) | lo), (int)used);
     }
 }
@@ -171,13 +171,13 @@ public static unsafe class Varint
 /// </summary>
 public sealed unsafe class DataWriter : IDisposable
 {
-    private Native.fxd_writer* w;
+    private Native.fx_data_writer* w;
     private nuint frameStart;
 
     public DataWriter()
     {
-        w = (Native.fxd_writer*)NativeMemory.AllocZeroed((nuint)sizeof(Native.fxd_writer));
-        Native.fxd_writer_init_alloc(w, &Grow, null);
+        w = (Native.fx_data_writer*)NativeMemory.AllocZeroed((nuint)sizeof(Native.fx_data_writer));
+        Native.fx_data_writer_init_alloc(w, &Grow, null);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -191,7 +191,7 @@ public sealed unsafe class DataWriter : IDisposable
         return NativeMemory.Realloc(ptr, newSize);
     }
 
-    private Native.fxd_writer* W => w != null ? w : throw new ObjectDisposedException(nameof(DataWriter));
+    private Native.fx_data_writer* W => w != null ? w : throw new ObjectDisposedException(nameof(DataWriter));
 
     public int Length => (int)W->length;
     public ReadOnlySpan<byte> Written => new(W->bytes, (int)W->length);
@@ -207,21 +207,21 @@ public sealed unsafe class DataWriter : IDisposable
     public void Dispose()
     {
         if (w == null) return;
-        Native.fxd_writer_release(w);
+        Native.fx_data_writer_release(w);
         NativeMemory.Free(w);
         w = null;
     }
 
-    public void Bool(bool value) => Status.Check(Native.fxd_write_bool(W, value ? 1u : 0u));
-    public void Optional(bool present) => Status.Check(Native.fxd_write_optional(W, present ? 1u : 0u));
-    public void UInt(ulong value, int bits) => Status.Check(Native.fxd_write_uint(W, value, (uint)bits));
-    public void Int(long value, int bits) => Status.Check(Native.fxd_write_int(W, value, (uint)bits));
-    public void UInt128(UInt128 value, int bits = 128) => Status.Check(Native.fxd_write_int128(W, (ulong)value, (ulong)(value >> 64), (uint)bits, 0));
+    public void Bool(bool value) => Status.Check(Native.fx_data_write_bool(W, value ? 1u : 0u));
+    public void Optional(bool present) => Status.Check(Native.fx_data_write_optional(W, present ? 1u : 0u));
+    public void UInt(ulong value, int bits) => Status.Check(Native.fx_data_write_uint(W, value, (uint)bits));
+    public void Int(long value, int bits) => Status.Check(Native.fx_data_write_int(W, value, (uint)bits));
+    public void UInt128(UInt128 value, int bits = 128) => Status.Check(Native.fx_data_write_int128(W, (ulong)value, (ulong)(value >> 64), (uint)bits, 0));
 
     public void Int128(Int128 value, int bits = 128)
     {
         UInt128 raw = (UInt128)value;
-        Status.Check(Native.fxd_write_int128(W, (ulong)raw, (ulong)(raw >> 64), (uint)bits, 1));
+        Status.Check(Native.fx_data_write_int128(W, (ulong)raw, (ulong)(raw >> 64), (uint)bits, 1));
     }
 
     public void U8(byte value) => UInt(value, 8);
@@ -232,24 +232,24 @@ public sealed unsafe class DataWriter : IDisposable
     public void I16(short value) => Int(value, 16);
     public void I32(int value) => Int(value, 32);
     public void I64(long value) => Int(value, 64);
-    public void F16(Half value) => Status.Check(Native.fxd_write_f16(W, BitConverter.HalfToUInt16Bits(value)));
-    public void F32(float value) => Status.Check(Native.fxd_write_f32(W, value));
-    public void F64(double value) => Status.Check(Native.fxd_write_f64(W, value));
+    public void F16(Half value) => Status.Check(Native.fx_data_write_f16(W, BitConverter.HalfToUInt16Bits(value)));
+    public void F32(float value) => Status.Check(Native.fx_data_write_f32(W, value));
+    public void F64(double value) => Status.Check(Native.fx_data_write_f64(W, value));
 
     /// <summary>A slice's length, or a union's arm.</summary>
-    public void Length64(ulong length) => Status.Check(Native.fxd_write_length(W, length));
+    public void Length64(ulong length) => Status.Check(Native.fx_data_write_length(W, length));
     public void Arm(int index) => Length64((ulong)index);
 
     /// <summary>Bytes with nothing before them: an array's, whose length the schema says.</summary>
     public void Raw(ReadOnlySpan<byte> bytes)
     {
-        fixed (byte* p = bytes) Status.Check(Native.fxd_write_raw(W, p, (nuint)bytes.Length));
+        fixed (byte* p = bytes) Status.Check(Native.fx_data_write_raw(W, p, (nuint)bytes.Length));
     }
 
     /// <summary>A []u8: its length, then the bytes.</summary>
     public void Bytes(ReadOnlySpan<byte> bytes)
     {
-        fixed (byte* p = bytes) Status.Check(Native.fxd_write_bytes(W, p, (nuint)bytes.Length));
+        fixed (byte* p = bytes) Status.Check(Native.fx_data_write_bytes(W, p, (nuint)bytes.Length));
     }
 
     public void String(string text) => Bytes(Encoding.UTF8.GetBytes(text));
@@ -259,29 +259,29 @@ public sealed unsafe class DataWriter : IDisposable
     public void Ints<T>(ReadOnlySpan<T> values) where T : unmanaged, IBinaryInteger<T>
     {
         var (bits, signed) = IntWidth<T>();
-        fixed (T* p = values) Status.Check(Native.fxd_write_ints(W, p, (nuint)values.Length, (nuint)sizeof(T), bits, signed));
+        fixed (T* p = values) Status.Check(Native.fx_data_write_ints(W, p, (nuint)values.Length, (nuint)sizeof(T), bits, signed));
     }
 
     public void F32s(ReadOnlySpan<float> values)
     {
-        fixed (float* p = values) Status.Check(Native.fxd_write_f32s(W, p, (nuint)values.Length));
+        fixed (float* p = values) Status.Check(Native.fx_data_write_f32s(W, p, (nuint)values.Length));
     }
 
     public void F64s(ReadOnlySpan<double> values)
     {
-        fixed (double* p = values) Status.Check(Native.fxd_write_f64s(W, p, (nuint)values.Length));
+        fixed (double* p = values) Status.Check(Native.fx_data_write_f64s(W, p, (nuint)values.Length));
     }
 
     /// <summary>Start a whole file: room for the header.</summary>
     public void BeginFrame()
     {
         nuint start;
-        Status.Check(Native.fxd_write_frame_begin(W, &start));
+        Status.Check(Native.fx_data_write_frame_begin(W, &start));
         frameStart = start;
     }
 
     /// <summary>End it: the header written, and the CRC-32 after the payload.</summary>
-    public void EndFrame(ulong fingerprint, bool checksum = true) => Status.Check(Native.fxd_write_frame_end(W, frameStart, fingerprint, checksum ? 1u : 0u));
+    public void EndFrame(ulong fingerprint, bool checksum = true) => Status.Check(Native.fx_data_write_frame_end(W, frameStart, fingerprint, checksum ? 1u : 0u));
 
     internal static (uint Bits, uint Signed) IntWidth<T>() where T : unmanaged
     {
@@ -317,47 +317,47 @@ public unsafe ref struct DataReader
     public readonly bool IsAtEnd => at == bytes.Length;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private Native.fxd_reader Begin(byte* p) => new() { bytes = p, length = (nuint)bytes.Length, at = (nuint)at };
+    private Native.fx_data_reader Begin(byte* p) => new() { bytes = p, length = (nuint)bytes.Length, at = (nuint)at };
 
     public bool Bool()
     {
         byte v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_bool(&r, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_bool(&r, &v)); at = (int)r.at; }
         return v != 0;
     }
 
     public bool Optional()
     {
         byte v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_optional(&r, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_optional(&r, &v)); at = (int)r.at; }
         return v != 0;
     }
 
     public ulong UInt(int bits)
     {
         ulong v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_uint(&r, (uint)bits, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_uint(&r, (uint)bits, &v)); at = (int)r.at; }
         return v;
     }
 
     public long Int(int bits)
     {
         long v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_int(&r, (uint)bits, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_int(&r, (uint)bits, &v)); at = (int)r.at; }
         return v;
     }
 
     public UInt128 UInt128(int bits = 128)
     {
         ulong lo, hi;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_int128(&r, (uint)bits, 0, &lo, &hi)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_int128(&r, (uint)bits, 0, &lo, &hi)); at = (int)r.at; }
         return new UInt128(hi, lo);
     }
 
     public Int128 Int128(int bits = 128)
     {
         ulong lo, hi;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_int128(&r, (uint)bits, 1, &lo, &hi)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_int128(&r, (uint)bits, 1, &lo, &hi)); at = (int)r.at; }
         return new Int128(hi, lo);
     }
 
@@ -373,21 +373,21 @@ public unsafe ref struct DataReader
     public Half F16()
     {
         ushort v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_f16(&r, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_f16(&r, &v)); at = (int)r.at; }
         return BitConverter.UInt16BitsToHalf(v);
     }
 
     public float F32()
     {
         float v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_f32(&r, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_f32(&r, &v)); at = (int)r.at; }
         return v;
     }
 
     public double F64()
     {
         double v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_f64(&r, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_f64(&r, &v)); at = (int)r.at; }
         return v;
     }
 
@@ -395,7 +395,7 @@ public unsafe ref struct DataReader
     public ulong Length64()
     {
         ulong v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_length(&r, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_length(&r, &v)); at = (int)r.at; }
         return v;
     }
 
@@ -404,7 +404,7 @@ public unsafe ref struct DataReader
     public int Count(int minElementSize = 1)
     {
         nuint v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_count(&r, (nuint)minElementSize, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_count(&r, (nuint)minElementSize, &v)); at = (int)r.at; }
         return checked((int)v);
     }
 
@@ -412,7 +412,7 @@ public unsafe ref struct DataReader
     public int Arm(int armCount)
     {
         ulong v;
-        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fxd_read_arm(&r, (ulong)armCount, &v)); at = (int)r.at; }
+        fixed (byte* p = bytes) { var r = Begin(p); Status.Check(Native.fx_data_read_arm(&r, (ulong)armCount, &v)); at = (int)r.at; }
         return (int)v;
     }
 
@@ -425,7 +425,7 @@ public unsafe ref struct DataReader
         fixed (long* m = members)
         {
             var r = Begin(p);
-            Status.Check(Native.fxd_read_enum(&r, (uint)bits, signed ? 1u : 0u, m, (nuint)members.Length, &v));
+            Status.Check(Native.fx_data_read_enum(&r, (uint)bits, signed ? 1u : 0u, m, (nuint)members.Length, &v));
             at = (int)r.at;
         }
         return (int)v;
@@ -448,7 +448,7 @@ public unsafe ref struct DataReader
         fixed (byte* p = bytes)
         {
             var r = Begin(p);
-            Status.Check(Native.fxd_read_bytes(&r, &data, &length));
+            Status.Check(Native.fx_data_read_bytes(&r, &data, &length));
             int start = (int)(data - p);
             at = (int)r.at;
             return bytes.Slice(start, (int)length);
@@ -464,7 +464,7 @@ public unsafe ref struct DataReader
         fixed (T* v = values)
         {
             var r = Begin(p);
-            Status.Check(Native.fxd_read_ints(&r, v, (nuint)values.Length, (nuint)sizeof(T), bits, signed));
+            Status.Check(Native.fx_data_read_ints(&r, v, (nuint)values.Length, (nuint)sizeof(T), bits, signed));
             at = (int)r.at;
         }
     }
@@ -472,12 +472,12 @@ public unsafe ref struct DataReader
     public void F32s(scoped Span<float> values)
     {
         fixed (byte* p = bytes)
-        fixed (float* v = values) { var r = Begin(p); Status.Check(Native.fxd_read_f32s(&r, v, (nuint)values.Length)); at = (int)r.at; }
+        fixed (float* v = values) { var r = Begin(p); Status.Check(Native.fx_data_read_f32s(&r, v, (nuint)values.Length)); at = (int)r.at; }
     }
 
     public void F64s(scoped Span<double> values)
     {
         fixed (byte* p = bytes)
-        fixed (double* v = values) { var r = Begin(p); Status.Check(Native.fxd_read_f64s(&r, v, (nuint)values.Length)); at = (int)r.at; }
+        fixed (double* v = values) { var r = Begin(p); Status.Check(Native.fx_data_read_f64s(&r, v, (nuint)values.Length)); at = (int)r.at; }
     }
 }

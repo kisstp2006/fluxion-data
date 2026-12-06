@@ -147,12 +147,12 @@ pub fn encode(
     const bytes = payload.written();
 
     var header: [header_size]u8 = undefined;
-    const flags: u32 = if (options.checksum) c.FXD_FLAG_CHECKSUM else 0;
-    _ = c.fxd_header_write(&header, header.len, comptime fingerprintOf(T), flags);
+    const flags: u32 = if (options.checksum) c.FX_DATA_FLAG_CHECKSUM else 0;
+    _ = c.fx_data_header_write(&header, header.len, comptime fingerprintOf(T), flags);
     try w.writeAll(&header);
     try w.writeAll(bytes);
     if (options.checksum) {
-        try w.writeInt(u32, c.fxd_crc32(bytes.ptr, bytes.len), .little);
+        try w.writeInt(u32, c.fx_data_crc32(bytes.ptr, bytes.len), .little);
     }
 }
 
@@ -168,10 +168,10 @@ pub fn encodeAlloc(
     // header and the CRC around what is there.
     var out: Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
-    const tail: usize = if (options.checksum) c.FXD_CHECKSUM_SIZE else 0;
+    const tail: usize = if (options.checksum) c.FX_DATA_CHECKSUM_SIZE else 0;
     fill(&out.writer, T, value, tail) catch return error.OutOfMemory;
     const file = out.written();
-    _ = c.fxd_frame_seal(file.ptr, file.len, comptime fingerprintOf(T), @intFromBool(options.checksum));
+    _ = c.fx_data_frame_seal(file.ptr, file.len, comptime fingerprintOf(T), @intFromBool(options.checksum));
     return out.toOwnedSlice();
 }
 
@@ -209,7 +209,7 @@ pub fn writeFile(
 /// each type this program knows, and read with the one that matches.
 pub fn schemaOf(bytes: []const u8) Error!u64 {
     // Fourteen bytes looked at, which is less work than the call into the
-    // core would be: this is `fxd_header_read`, and the tests hold the two
+    // core would be: this is `fx_data_header_read`, and the tests hold the two
     // to the same answers.
     if (bytes.len < header_size or !std.mem.eql(u8, bytes[0..4], &magic)) return error.NotFluxionData;
     if (bytes[4] != format_version) return error.UnsupportedVersion;
@@ -221,7 +221,7 @@ pub fn decode(gpa: Allocator, comptime T: type, bytes: []const u8) Error!Decoded
     // Header, schema, and checksum if there is one, in that order.
     var payload: [*c]const u8 = undefined;
     var payload_len: usize = undefined;
-    try frame(c.fxd_frame_open(bytes.ptr, bytes.len, comptime fingerprintOf(T), 1, &payload, &payload_len, null));
+    try frame(c.fx_data_frame_open(bytes.ptr, bytes.len, comptime fingerprintOf(T), 1, &payload, &payload_len, null));
 
     var cursor: read.Cursor = .{ .bytes = payload[0..payload_len] };
     return .{ .value = try read.value(T, &cursor, gpa) };

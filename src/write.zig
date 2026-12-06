@@ -21,7 +21,7 @@ const c = @import("c.zig").api;
 const schema = @import("schema.zig");
 
 /// The most bytes one integer can take: a 128-bit varint.
-const max_int_size = c.FXD_MAX_INT_SIZE;
+const max_int_size = c.FX_DATA_MAX_INT_SIZE;
 const little = builtin.cpu.arch.endian() == .little;
 
 /// Write the value of a `T`, with no header. `root.encode` puts one in front.
@@ -89,12 +89,12 @@ pub fn value(w: *Io.Writer, comptime T: type, from: T) Io.Writer.Error!void {
 /// A count: how long a slice is, or which arm a union is holding. Always a
 /// varint, so a short string costs one byte to say so.
 pub fn length(w: *Io.Writer, n: usize) Io.Writer.Error!void {
-    if (w.buffer.len - w.end >= c.FXD_MAX_VARINT64_SIZE) {
-        w.end += c.fxd_varint_put(w.buffer.ptr + w.end, @intCast(n));
+    if (w.buffer.len - w.end >= c.FX_DATA_MAX_VARINT64_SIZE) {
+        w.end += c.fx_data_varint_put(w.buffer.ptr + w.end, @intCast(n));
         return;
     }
-    var buffer: [c.FXD_MAX_VARINT64_SIZE]u8 = undefined;
-    const written = c.fxd_varint_put(&buffer, @intCast(n));
+    var buffer: [c.FX_DATA_MAX_VARINT64_SIZE]u8 = undefined;
+    const written = c.fx_data_varint_put(&buffer, @intCast(n));
     try w.writeAll(buffer[0..written]);
 }
 
@@ -121,12 +121,12 @@ fn int(w: *Io.Writer, comptime T: type, from: T) Io.Writer.Error!void {
 fn encodeInt(out: [*]u8, comptime T: type, from: T) usize {
     const info = @typeInfo(T).int;
     const n = if (info.bits <= 64) switch (info.signedness) {
-        .unsigned => c.fxd_encode_uint(out, from, info.bits),
-        .signed => c.fxd_encode_int(out, from, info.bits),
+        .unsigned => c.fx_data_encode_uint(out, from, info.bits),
+        .signed => c.fx_data_encode_int(out, from, info.bits),
     } else blk: {
         const Wide = @Int(info.signedness, 128);
         const raw: u128 = @bitCast(@as(Wide, from));
-        break :blk c.fxd_encode_int128(out, @truncate(raw), @truncate(raw >> 64), info.bits, @intFromBool(info.signedness == .signed));
+        break :blk c.fx_data_encode_int128(out, @truncate(raw), @truncate(raw >> 64), info.bits, @intFromBool(info.signedness == .signed));
     };
     // Every value of a `T` fits in a `T`: zero would be a width this
     // module asked for wrongly.
@@ -154,7 +154,7 @@ fn ints(w: *Io.Writer, comptime Child: type, from: []const Child) Io.Writer.Erro
     const info = @typeInfo(Child).int;
     // A writer too small to hold the widest element cannot be asked for
     // room for it; one at a time through `writeAll` is what it takes.
-    if (w.buffer.len < c.FXD_MAX_VARINT64_SIZE) {
+    if (w.buffer.len < c.FX_DATA_MAX_VARINT64_SIZE) {
         for (from) |item| try int(w, Child, item);
         return;
     }
@@ -163,11 +163,11 @@ fn ints(w: *Io.Writer, comptime Child: type, from: []const Child) Io.Writer.Erro
         var done: usize = 0;
         var written: usize = 0;
         const room = w.buffer[w.end..];
-        _ = c.fxd_encode_ints(room.ptr, room.len, rest.ptr, rest.len, @sizeOf(Child), info.bits, @intFromBool(info.signedness == .signed), &done, &written);
+        _ = c.fx_data_encode_ints(room.ptr, room.len, rest.ptr, rest.len, @sizeOf(Child), info.bits, @intFromBool(info.signedness == .signed), &done, &written);
         w.end += written;
         rest = rest[done..];
         // Not one more fitted: the next needs more room than is left.
-        if (done == 0 and rest.len > 0) _ = try w.writableSliceGreedy(c.FXD_MAX_VARINT64_SIZE);
+        if (done == 0 and rest.len > 0) _ = try w.writableSliceGreedy(c.FX_DATA_MAX_VARINT64_SIZE);
     }
 }
 

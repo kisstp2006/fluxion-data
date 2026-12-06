@@ -110,12 +110,12 @@ const schema_types = .{ bool, u1, i1, u7, i8, u9, i13, u64, i64, u65, i128, u128
 test "the C core reads a description as the compiler wrote it" {
     inline for (schema_types) |T| {
         const text = data.describe(T);
-        var info: c.fxd_schema_info = undefined;
-        try testing.expectEqual(@as(c_int, c.FXD_OK), c.fxd_schema_inspect(text.ptr, text.len, &info));
+        var info: c.fx_data_schema_info = undefined;
+        try testing.expectEqual(@as(c_int, c.FX_DATA_OK), c.fx_data_schema_inspect(text.ptr, text.len, &info));
         try testing.expectEqual(data.fingerprintOf(T), info.fingerprint);
         try testing.expectEqual(@as(u64, data.schema.minimumSize(T)), info.minimum_size);
         try testing.expectEqual(data.schema.allocates(T), info.allocates != 0);
-        try testing.expectEqual(data.fingerprintOf(T), c.fxd_fingerprint(text.ptr, text.len));
+        try testing.expectEqual(data.fingerprintOf(T), c.fx_data_fingerprint(text.ptr, text.len));
     }
 }
 
@@ -127,26 +127,26 @@ test "the C core refuses what the format refuses" {
         "packed(u8){a:u4,b:u5}", "bool2",
     };
     for (bad) |text| {
-        var info: c.fxd_schema_info = undefined;
-        testing.expectEqual(@as(c_int, c.FXD_BAD_SCHEMA), c.fxd_schema_inspect(text.ptr, text.len, &info)) catch |err| {
+        var info: c.fx_data_schema_info = undefined;
+        testing.expectEqual(@as(c_int, c.FX_DATA_BAD_SCHEMA), c.fx_data_schema_inspect(text.ptr, text.len, &info)) catch |err| {
             std.debug.print("accepted: \"{s}\"\n", .{text});
             return err;
         };
     }
     // And what Zig leaves alone inside a packed struct, it leaves alone too.
     const fine = "packed(u96){a:f80,b:u16}";
-    var info: c.fxd_schema_info = undefined;
-    try testing.expectEqual(@as(c_int, c.FXD_OK), c.fxd_schema_inspect(fine.ptr, fine.len, &info));
+    var info: c.fx_data_schema_info = undefined;
+    try testing.expectEqual(@as(c_int, c.FX_DATA_OK), c.fx_data_schema_inspect(fine.ptr, fine.len, &info));
 }
 
 fn errorOf(status: c_int) anyerror {
     return switch (status) {
-        c.FXD_TRUNCATED => error.Truncated,
-        c.FXD_OVERFLOW => error.Overflow,
-        c.FXD_BAD_BOOL => error.BadBool,
-        c.FXD_BAD_ENUM => error.BadEnum,
-        c.FXD_BAD_UNION => error.BadUnion,
-        c.FXD_TOO_MANY_ELEMENTS => error.TooManyElements,
+        c.FX_DATA_TRUNCATED => error.Truncated,
+        c.FX_DATA_OVERFLOW => error.Overflow,
+        c.FX_DATA_BAD_BOOL => error.BadBool,
+        c.FX_DATA_BAD_ENUM => error.BadEnum,
+        c.FX_DATA_BAD_UNION => error.BadUnion,
+        c.FX_DATA_TOO_MANY_ELEMENTS => error.TooManyElements,
         else => error.Unexpected,
     };
 }
@@ -171,16 +171,16 @@ test "the schema walker judges a payload as decode does" {
             };
             const payload = buffer[data.header_size..][0..n];
             var consumed: usize = undefined;
-            const status = c.fxd_schema_skip(text.ptr, text.len, payload.ptr, payload.len, 1, &consumed);
+            const status = c.fx_data_schema_skip(text.ptr, text.len, payload.ptr, payload.len, 1, &consumed);
 
             var arena: std.heap.ArenaAllocator = .init(testing.allocator);
             defer arena.deinit();
             var cursor: data.read.Cursor = .{ .bytes = payload };
             if (data.read.value(T, &cursor, arena.allocator())) |_| {
-                try testing.expectEqual(@as(c_int, c.FXD_OK), status);
+                try testing.expectEqual(@as(c_int, c.FX_DATA_OK), status);
                 try testing.expectEqual(cursor.at, consumed);
             } else |err| {
-                try testing.expect(status != c.FXD_OK);
+                try testing.expect(status != c.FX_DATA_OK);
                 try testing.expectEqual(err, errorOf(status));
             }
         }
@@ -199,16 +199,16 @@ test "CRC-32 and XXH64 are the standard ones, at every length and alignment" {
         var n: usize = 0;
         while (n + offset <= bytes.len) : (n += 1 + n / 16) {
             const part = bytes[offset..][0..n];
-            try testing.expectEqual(std.hash.Crc32.hash(part), c.fxd_crc32(part.ptr, part.len));
-            try testing.expectEqual(std.hash.XxHash64.hash(0, part), c.fxd_xxh64(part.ptr, part.len, 0));
-            try testing.expectEqual(std.hash.XxHash64.hash(77, part), c.fxd_xxh64(part.ptr, part.len, 77));
+            try testing.expectEqual(std.hash.Crc32.hash(part), c.fx_data_crc32(part.ptr, part.len));
+            try testing.expectEqual(std.hash.XxHash64.hash(0, part), c.fx_data_xxh64(part.ptr, part.len, 0));
+            try testing.expectEqual(std.hash.XxHash64.hash(77, part), c.fx_data_xxh64(part.ptr, part.len, 77));
         }
     }
     // Continued across calls, as a streaming caller does.
-    const whole = c.fxd_crc32(&bytes, bytes.len);
-    const first = c.fxd_crc32(&bytes, 123);
-    try testing.expectEqual(whole, c.fxd_crc32_update(first, bytes[123..].ptr, bytes.len - 123));
-    try testing.expectEqual(@as(u32, 0xCBF43926), c.fxd_crc32("123456789", 9));
+    const whole = c.fx_data_crc32(&bytes, bytes.len);
+    const first = c.fx_data_crc32(&bytes, 123);
+    try testing.expectEqual(whole, c.fx_data_crc32_update(first, bytes[123..].ptr, bytes.len - 123));
+    try testing.expectEqual(@as(u32, 0xCBF43926), c.fx_data_crc32("123456789", 9));
 }
 
 test "schemaOf and the core's header reader agree on every header" {
@@ -223,13 +223,13 @@ test "schemaOf and the core's header reader agree on every header" {
         if (r.uintLessThan(u8, 8) == 0) bytes[r.uintLessThan(usize, 4)] ^= 1;
         const n = r.uintAtMost(usize, bytes.len);
         var held: u64 = undefined;
-        const status = c.fxd_header_read(&bytes, n, &held, null);
+        const status = c.fx_data_header_read(&bytes, n, &held, null);
         if (data.schemaOf(bytes[0..n])) |fingerprint| {
-            try testing.expectEqual(@as(c_int, c.FXD_OK), status);
+            try testing.expectEqual(@as(c_int, c.FX_DATA_OK), status);
             try testing.expectEqual(held, fingerprint);
         } else |err| switch (err) {
-            error.NotFluxionData => try testing.expectEqual(@as(c_int, c.FXD_NOT_FLUXION_DATA), status),
-            error.UnsupportedVersion => try testing.expectEqual(@as(c_int, c.FXD_UNSUPPORTED_VERSION), status),
+            error.NotFluxionData => try testing.expectEqual(@as(c_int, c.FX_DATA_NOT_FLUXION_DATA), status),
+            error.UnsupportedVersion => try testing.expectEqual(@as(c_int, c.FX_DATA_UNSUPPORTED_VERSION), status),
             else => return err,
         }
     }
@@ -240,7 +240,7 @@ test "schemaOf and the core's header reader agree on every header" {
 // -------------------------------------------------------------------------
 
 test "varints at their edges" {
-    var buffer: [c.FXD_MAX_INT_SIZE]u8 = undefined;
+    var buffer: [c.FX_DATA_MAX_INT_SIZE]u8 = undefined;
     const cases = [_]struct { value: u64, wire: []const u8 }{
         .{ .value = 0, .wire = &.{0x00} },
         .{ .value = 127, .wire = &.{0x7F} },
@@ -251,12 +251,12 @@ test "varints at their edges" {
         .{ .value = std.math.maxInt(u64), .wire = &.{ 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01 } },
     };
     for (cases) |case| {
-        const n = c.fxd_varint_put(&buffer, case.value);
+        const n = c.fx_data_varint_put(&buffer, case.value);
         try testing.expectEqualSlices(u8, case.wire, buffer[0..n]);
-        try testing.expectEqual(case.wire.len, c.fxd_varint_size(case.value));
+        try testing.expectEqual(case.wire.len, c.fx_data_varint_size(case.value));
         var back: u64 = undefined;
         var used: usize = undefined;
-        try testing.expectEqual(@as(c_int, c.FXD_OK), c.fxd_varint_get(case.wire.ptr, case.wire.len, 64, &back, &used));
+        try testing.expectEqual(@as(c_int, c.FX_DATA_OK), c.fx_data_varint_get(case.wire.ptr, case.wire.len, 64, &back, &used));
         try testing.expectEqual(case.value, back);
         try testing.expectEqual(case.wire.len, used);
     }
@@ -264,20 +264,20 @@ test "varints at their edges" {
     var v: u64 = undefined;
     var used: usize = undefined;
     // Padding that adds nothing is read; a bit past the type is not.
-    try testing.expectEqual(@as(c_int, c.FXD_OK), c.fxd_varint_get(&[_]u8{ 0x81, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00 }, 12, 16, &v, &used));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_OK), c.fx_data_varint_get(&[_]u8{ 0x81, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00 }, 12, 16, &v, &used));
     try testing.expectEqual(@as(u64, 1), v);
-    try testing.expectEqual(@as(c_int, c.FXD_OVERFLOW), c.fxd_varint_get(&[_]u8{ 0xFF, 0xFF, 0x04 }, 3, 16, &v, &used));
-    try testing.expectEqual(@as(c_int, c.FXD_OVERFLOW), c.fxd_varint_get(&[_]u8{ 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02 }, 10, 64, &v, &used));
-    try testing.expectEqual(@as(c_int, c.FXD_TRUNCATED), c.fxd_varint_get(&[_]u8{ 0x80, 0x80 }, 2, 64, &v, &used));
-    try testing.expectEqual(@as(c_int, c.FXD_TRUNCATED), c.fxd_varint_get(&[_]u8{}, 0, 64, &v, &used));
-    try testing.expectEqual(@as(c_int, c.FXD_OVERFLOW), c.fxd_varint_get(&[_]u8{0x08}, 1, 3, &v, &used));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_OVERFLOW), c.fx_data_varint_get(&[_]u8{ 0xFF, 0xFF, 0x04 }, 3, 16, &v, &used));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_OVERFLOW), c.fx_data_varint_get(&[_]u8{ 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02 }, 10, 64, &v, &used));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_TRUNCATED), c.fx_data_varint_get(&[_]u8{ 0x80, 0x80 }, 2, 64, &v, &used));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_TRUNCATED), c.fx_data_varint_get(&[_]u8{}, 0, 64, &v, &used));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_OVERFLOW), c.fx_data_varint_get(&[_]u8{0x08}, 1, 3, &v, &used));
 
     // A width out of range, or a value wider than its width, is the caller's.
-    try testing.expectEqual(@as(usize, 0), c.fxd_encode_uint(&buffer, 256, 8));
-    try testing.expectEqual(@as(usize, 0), c.fxd_encode_int(&buffer, 64, 7));
-    try testing.expectEqual(@as(usize, 0), c.fxd_encode_uint(&buffer, 1, 0));
-    try testing.expectEqual(@as(usize, 0), c.fxd_encode_int128(&buffer, 0, 1, 64, 0));
-    try testing.expectEqual(@as(usize, 0), c.fxd_encode_int128(&buffer, 0, 0, 129, 0));
+    try testing.expectEqual(@as(usize, 0), c.fx_data_encode_uint(&buffer, 256, 8));
+    try testing.expectEqual(@as(usize, 0), c.fx_data_encode_int(&buffer, 64, 7));
+    try testing.expectEqual(@as(usize, 0), c.fx_data_encode_uint(&buffer, 1, 0));
+    try testing.expectEqual(@as(usize, 0), c.fx_data_encode_int128(&buffer, 0, 1, 64, 0));
+    try testing.expectEqual(@as(usize, 0), c.fx_data_encode_int128(&buffer, 0, 0, 129, 0));
 }
 
 /// The format's rule for an integer of `T`, written out the slow way: a
@@ -332,17 +332,17 @@ test "every integer width, both ways, against the slow way" {
                 2 => 0,
                 else => randomInt(T, random),
             };
-            var want: [c.FXD_MAX_INT_SIZE]u8 = undefined;
+            var want: [c.FX_DATA_MAX_INT_SIZE]u8 = undefined;
             const want_n = reference(T, value, &want);
-            var got: [c.FXD_MAX_INT_SIZE]u8 = undefined;
+            var got: [c.FX_DATA_MAX_INT_SIZE]u8 = undefined;
             const wide: u128 = @bitCast(@as(@Int(info.signedness, 128), value));
-            const got_n = c.fxd_encode_int128(&got, @truncate(wide), @truncate(wide >> 64), info.bits, @intFromBool(info.signedness == .signed));
+            const got_n = c.fx_data_encode_int128(&got, @truncate(wide), @truncate(wide >> 64), info.bits, @intFromBool(info.signedness == .signed));
             try testing.expectEqualSlices(u8, want[0..want_n], got[0..got_n]);
-            try testing.expectEqual(want_n, c.fxd_int_size(@truncate(wide), @truncate(wide >> 64), info.bits, @intFromBool(info.signedness == .signed)));
+            try testing.expectEqual(want_n, c.fx_data_int_size(@truncate(wide), @truncate(wide >> 64), info.bits, @intFromBool(info.signedness == .signed)));
             if (info.bits <= 64) {
                 const n64 = switch (info.signedness) {
-                    .unsigned => c.fxd_encode_uint(&got, value, info.bits),
-                    .signed => c.fxd_encode_int(&got, value, info.bits),
+                    .unsigned => c.fx_data_encode_uint(&got, value, info.bits),
+                    .signed => c.fx_data_encode_int(&got, value, info.bits),
                 };
                 try testing.expectEqualSlices(u8, want[0..want_n], got[0..n64]);
             }
@@ -350,7 +350,7 @@ test "every integer width, both ways, against the slow way" {
             var lo: u64 = undefined;
             var hi: u64 = undefined;
             var used: usize = undefined;
-            try testing.expectEqual(@as(c_int, c.FXD_OK), c.fxd_decode_int128(&want, want_n, info.bits, @intFromBool(info.signedness == .signed), &lo, &hi, &used));
+            try testing.expectEqual(@as(c_int, c.FX_DATA_OK), c.fx_data_decode_int128(&want, want_n, info.bits, @intFromBool(info.signedness == .signed), &lo, &hi, &used));
             try testing.expectEqual(want_n, used);
             try testing.expectEqual(wide, @as(u128, hi) << 64 | lo);
 
@@ -381,8 +381,8 @@ test "a run of integers is the same bytes as one at a time, whatever room there 
                 var done: usize = undefined;
                 var written: usize = undefined;
                 const cap = @min(room, got.len - got_n);
-                const status = c.fxd_encode_ints(got[got_n..].ptr, cap, rest.ptr, rest.len, @sizeOf(T), info.bits, @intFromBool(info.signedness == .signed), &done, &written);
-                try testing.expect(status == c.FXD_OK or status == c.FXD_NO_SPACE);
+                const status = c.fx_data_encode_ints(got[got_n..].ptr, cap, rest.ptr, rest.len, @sizeOf(T), info.bits, @intFromBool(info.signedness == .signed), &done, &written);
+                try testing.expect(status == c.FX_DATA_OK or status == c.FX_DATA_NO_SPACE);
                 got_n += written;
                 rest = rest[done..];
                 if (done == 0) try testing.expect(room < 10);
@@ -394,12 +394,12 @@ test "a run of integers is the same bytes as one at a time, whatever room there 
         var back: [200]T = undefined;
         var done: usize = undefined;
         var used: usize = undefined;
-        try testing.expectEqual(@as(c_int, c.FXD_OK), c.fxd_decode_ints(&want, want_n, &back, back.len, @sizeOf(T), info.bits, @intFromBool(info.signedness == .signed), &done, &used));
+        try testing.expectEqual(@as(c_int, c.FX_DATA_OK), c.fx_data_decode_ints(&want, want_n, &back, back.len, @sizeOf(T), info.bits, @intFromBool(info.signedness == .signed), &done, &used));
         try testing.expectEqual(want_n, used);
         try testing.expectEqualSlices(T, &values, &back);
 
         // Cut short, it says so.
-        try testing.expectEqual(@as(c_int, c.FXD_TRUNCATED), c.fxd_decode_ints(&want, want_n - 1, &back, back.len, @sizeOf(T), info.bits, @intFromBool(info.signedness == .signed), &done, &used));
+        try testing.expectEqual(@as(c_int, c.FX_DATA_TRUNCATED), c.fx_data_decode_ints(&want, want_n - 1, &back, back.len, @sizeOf(T), info.bits, @intFromBool(info.signedness == .signed), &done, &used));
     }
 }
 
@@ -422,81 +422,81 @@ fn reallocZig(context: ?*anyopaque, ptr: ?*anyopaque, old: usize, new: usize) ca
 
 test "a C writer and reader make and read the same file as the Zig walk" {
     const gpa = testing.allocator;
-    var w: c.fxd_writer = undefined;
-    c.fxd_writer_init_alloc(&w, reallocZig, @ptrCast(@constCast(&gpa)));
-    defer c.fxd_writer_release(&w);
+    var w: c.fx_data_writer = undefined;
+    c.fx_data_writer_init_alloc(&w, reallocZig, @ptrCast(@constCast(&gpa)));
+    defer c.fx_data_writer_release(&w);
 
     // Player, field by field, in the order the schema gives.
     var start: usize = undefined;
-    try testing.expectEqual(@as(c_int, 0), c.fxd_write_frame_begin(&w, &start));
-    _ = c.fxd_write_bytes(&w, "Ada", 3);
-    _ = c.fxd_write_uint(&w, 4096, 16);
-    _ = c.fxd_write_f32(&w, 1.5);
-    _ = c.fxd_write_f32(&w, -2.25);
-    _ = c.fxd_write_uint(&w, 1, 8);
-    _ = c.fxd_write_optional(&w, 1);
-    _ = c.fxd_write_uint(&w, 7, 32);
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_write_frame_begin(&w, &start));
+    _ = c.fx_data_write_bytes(&w, "Ada", 3);
+    _ = c.fx_data_write_uint(&w, 4096, 16);
+    _ = c.fx_data_write_f32(&w, 1.5);
+    _ = c.fx_data_write_f32(&w, -2.25);
+    _ = c.fx_data_write_uint(&w, 1, 8);
+    _ = c.fx_data_write_optional(&w, 1);
+    _ = c.fx_data_write_uint(&w, 7, 32);
     const scores = [_]i16{ -1, 0, 32000 };
-    _ = c.fxd_write_ints(&w, &scores, 3, 2, 16, 1);
-    _ = c.fxd_write_length(&w, 3);
-    _ = c.fxd_write_length(&w, 0);
-    _ = c.fxd_write_f32(&w, 2.5);
-    _ = c.fxd_write_length(&w, 1);
+    _ = c.fx_data_write_ints(&w, &scores, 3, 2, 16, 1);
+    _ = c.fx_data_write_length(&w, 3);
+    _ = c.fx_data_write_length(&w, 0);
+    _ = c.fx_data_write_f32(&w, 2.5);
+    _ = c.fx_data_write_length(&w, 1);
     const box = [_]f32{ 3, 4 };
-    _ = c.fxd_write_f32s(&w, &box, 2);
-    _ = c.fxd_write_length(&w, 2);
-    _ = c.fxd_write_bool(&w, 1);
-    try testing.expectEqual(@as(c_int, 0), c.fxd_write_frame_end(&w, start, data.fingerprintOf(Player), 1));
+    _ = c.fx_data_write_f32s(&w, &box, 2);
+    _ = c.fx_data_write_length(&w, 2);
+    _ = c.fx_data_write_bool(&w, 1);
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_write_frame_end(&w, start, data.fingerprintOf(Player), 1));
     try testing.expectEqualSlices(u8, &player_file, w.bytes[0..w.length]);
 
     // And read back the same way.
-    var r: c.fxd_reader = undefined;
-    try testing.expectEqual(@as(c_int, 0), c.fxd_reader_open(&r, &player_file, player_file.len, data.fingerprintOf(Player), 1));
+    var r: c.fx_data_reader = undefined;
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_reader_open(&r, &player_file, player_file.len, data.fingerprintOf(Player), 1));
     var name: [*c]const u8 = undefined;
     var name_len: usize = undefined;
-    try testing.expectEqual(@as(c_int, 0), c.fxd_read_bytes(&r, &name, &name_len));
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_read_bytes(&r, &name, &name_len));
     try testing.expectEqualStrings("Ada", name[0..name_len]);
     var level: u64 = undefined;
-    _ = c.fxd_read_uint(&r, 16, &level);
+    _ = c.fx_data_read_uint(&r, 16, &level);
     try testing.expectEqual(@as(u64, 4096), level);
     var x: f32 = undefined;
     var y: f32 = undefined;
-    _ = c.fxd_read_f32(&r, &x);
-    _ = c.fxd_read_f32(&r, &y);
+    _ = c.fx_data_read_f32(&r, &x);
+    _ = c.fx_data_read_f32(&r, &y);
     try testing.expectEqual(@as(f32, -2.25), y);
     const members = [_]i64{ 0, 1, 2 };
     var tint: usize = undefined;
-    try testing.expectEqual(@as(c_int, 0), c.fxd_read_enum(&r, 8, 0, &members, 3, &tint));
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_read_enum(&r, 8, 0, &members, 3, &tint));
     try testing.expectEqual(@as(usize, 1), tint);
     var present: u8 = undefined;
-    _ = c.fxd_read_optional(&r, &present);
+    _ = c.fx_data_read_optional(&r, &present);
     var carrying: u64 = undefined;
-    _ = c.fxd_read_uint(&r, 32, &carrying);
+    _ = c.fx_data_read_uint(&r, 32, &carrying);
     try testing.expectEqual(@as(u64, 7), carrying);
     var back: [3]i16 = undefined;
-    try testing.expectEqual(@as(c_int, 0), c.fxd_read_ints(&r, &back, 3, 2, 16, 1));
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_read_ints(&r, &back, 3, 2, 16, 1));
     try testing.expectEqualSlices(i16, &scores, &back);
     var count: usize = undefined;
-    try testing.expectEqual(@as(c_int, 0), c.fxd_read_count(&r, 2, &count));
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_read_count(&r, 2, &count));
     try testing.expectEqual(@as(usize, 3), count);
     var arm: u64 = undefined;
-    _ = c.fxd_read_arm(&r, 3, &arm);
+    _ = c.fx_data_read_arm(&r, 3, &arm);
     try testing.expectEqual(@as(u64, 0), arm);
     // A failed read leaves the reader where it was.
     const at = r.at;
-    try testing.expectEqual(@as(c_int, c.FXD_BAD_ENUM), c.fxd_read_enum(&r, 8, 0, &members, 0, &tint));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_BAD_ENUM), c.fx_data_read_enum(&r, 8, 0, &members, 0, &tint));
     try testing.expectEqual(at, r.at);
 }
 
 test "a fixed C writer stops at its end, and says so until it is reset" {
     var buffer: [6]u8 = undefined;
-    var w: c.fxd_writer = undefined;
-    c.fxd_writer_init_fixed(&w, &buffer, buffer.len);
-    try testing.expectEqual(@as(c_int, 0), c.fxd_write_uint(&w, 300, 32));
-    try testing.expectEqual(@as(c_int, 0), c.fxd_write_length(&w, 3));
-    try testing.expectEqual(@as(c_int, 0), c.fxd_write_raw(&w, "abc", 3));
+    var w: c.fx_data_writer = undefined;
+    c.fx_data_writer_init_fixed(&w, &buffer, buffer.len);
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_write_uint(&w, 300, 32));
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_write_length(&w, 3));
+    try testing.expectEqual(@as(c_int, 0), c.fx_data_write_raw(&w, "abc", 3));
     try testing.expectEqual(@as(usize, 6), w.length);
-    try testing.expectEqual(@as(c_int, c.FXD_NO_SPACE), c.fxd_write_bool(&w, 1));
-    try testing.expectEqual(@as(c_int, c.FXD_NO_SPACE), c.fxd_write_raw(&w, "", 0));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_NO_SPACE), c.fx_data_write_bool(&w, 1));
+    try testing.expectEqual(@as(c_int, c.FX_DATA_NO_SPACE), c.fx_data_write_raw(&w, "", 0));
     try testing.expectEqual(@as(usize, 6), w.length);
 }

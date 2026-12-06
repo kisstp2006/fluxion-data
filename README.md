@@ -157,30 +157,30 @@ the caller writes the fields in order, which is all the format is. The core
 keeps no state between calls, so any thread may call it.
 
 ```c
-fxd_writer w;
-fxd_writer_init_alloc(&w, my_realloc, NULL);   // or fxd_writer_init_fixed
+fx_data_writer w;
+fx_data_writer_init_alloc(&w, my_realloc, NULL);   // or fx_data_writer_init_fixed
 size_t frame;
-fxd_write_frame_begin(&w, &frame);
-fxd_write_bytes(&w, "Ada", 3);
-fxd_write_uint(&w, 4096, 16);
-fxd_write_ints(&w, tiles, count, sizeof tiles[0], 32, 0);   // a run, in one call
-if (fxd_write_frame_end(&w, frame, fxd_fingerprint(desc, desc_len), 1) == FXD_OK) {
+fx_data_write_frame_begin(&w, &frame);
+fx_data_write_bytes(&w, "Ada", 3);
+fx_data_write_uint(&w, 4096, 16);
+fx_data_write_ints(&w, tiles, count, sizeof tiles[0], 32, 0);   // a run, in one call
+if (fx_data_write_frame_end(&w, frame, fx_data_fingerprint(desc, desc_len), 1) == FX_DATA_OK) {
     // w.bytes, w.length
 }
 
-fxd_reader r;
-if (fxd_reader_open(&r, file, length, expected, 1) == FXD_OK) {
+fx_data_reader r;
+if (fx_data_reader_open(&r, file, length, expected, 1) == FX_DATA_OK) {
     const uint8_t *name; size_t name_length; uint64_t level;
-    fxd_read_bytes(&r, &name, &name_length);
-    fxd_read_uint(&r, 16, &level);
+    fx_data_read_bytes(&r, &name, &name_length);
+    fx_data_read_uint(&r, 16, &level);
 }
 ```
 
-Every call answers with an `fxd_status`, and a writer's first failure sticks,
+Every call answers with an `fx_data_status`, and a writer's first failure sticks,
 so a run of writes can be checked once at the end. A read that fails moves
-nothing. `fxd_schema_inspect` reads a description string - the same one
+nothing. `fx_data_schema_inspect` reads a description string - the same one
 `describe` gives in Zig - for its fingerprint and the smallest payload it can
-have, and `fxd_schema_skip` walks a payload by it without knowing the type,
+have, and `fx_data_schema_skip` walks a payload by it without knowing the type,
 which is how a tool can check a file it was not built with.
 
 `zig build native` builds it as a shared library (`fluxion_data.dll`,

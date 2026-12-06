@@ -14,25 +14,25 @@
 
 #include "crc32_tables.inc"
 
-uint32_t fxd_abi_version(void) { return FX_DATA_ABI_VERSION; }
+uint32_t fx_data_abi_version(void) { return FX_DATA_ABI_VERSION; }
 
-const char *fxd_status_name(int status) {
+const char *fx_data_status_name(int status) {
     switch (status) {
-    case FXD_OK: return "ok";
-    case FXD_NO_SPACE: return "no space";
-    case FXD_TRUNCATED: return "truncated";
-    case FXD_OVERFLOW: return "overflow";
-    case FXD_BAD_BOOL: return "bad bool";
-    case FXD_BAD_ENUM: return "bad enum";
-    case FXD_BAD_UNION: return "bad union";
-    case FXD_TOO_MANY_ELEMENTS: return "too many elements";
-    case FXD_NOT_FLUXION_DATA: return "not fluxion data";
-    case FXD_UNSUPPORTED_VERSION: return "unsupported version";
-    case FXD_SCHEMA_MISMATCH: return "schema mismatch";
-    case FXD_BAD_CHECKSUM: return "bad checksum";
-    case FXD_OUT_OF_MEMORY: return "out of memory";
-    case FXD_INVALID_ARGUMENT: return "invalid argument";
-    case FXD_BAD_SCHEMA: return "bad schema";
+    case FX_DATA_OK: return "ok";
+    case FX_DATA_NO_SPACE: return "no space";
+    case FX_DATA_TRUNCATED: return "truncated";
+    case FX_DATA_OVERFLOW: return "overflow";
+    case FX_DATA_BAD_BOOL: return "bad bool";
+    case FX_DATA_BAD_ENUM: return "bad enum";
+    case FX_DATA_BAD_UNION: return "bad union";
+    case FX_DATA_TOO_MANY_ELEMENTS: return "too many elements";
+    case FX_DATA_NOT_FLUXION_DATA: return "not fluxion data";
+    case FX_DATA_UNSUPPORTED_VERSION: return "unsupported version";
+    case FX_DATA_SCHEMA_MISMATCH: return "schema mismatch";
+    case FX_DATA_BAD_CHECKSUM: return "bad checksum";
+    case FX_DATA_OUT_OF_MEMORY: return "out of memory";
+    case FX_DATA_INVALID_ARGUMENT: return "invalid argument";
+    case FX_DATA_BAD_SCHEMA: return "bad schema";
     default: return "unknown status";
     }
 }
@@ -66,28 +66,28 @@ static int host_is_little(void) {
 
 /* ------------------------------------------------------------------ CRC-32 */
 
-uint32_t fxd_crc32_update(uint32_t crc, const void *bytes, size_t length) {
+uint32_t fx_data_crc32_update(uint32_t crc, const void *bytes, size_t length) {
     const uint8_t *p = (const uint8_t *)bytes;
     uint32_t c = ~crc;
     if (!p) return crc;
     while (length && ((uintptr_t)p & 7)) {
-        c = fxd_crc_table[0][(c ^ *p++) & 0xFF] ^ (c >> 8);
+        c = fx_data_crc_table[0][(c ^ *p++) & 0xFF] ^ (c >> 8);
         --length;
     }
     while (length >= 8) {
         uint32_t a = load32(p) ^ c;
         uint32_t b = load32(p + 4);
-        c = fxd_crc_table[7][a & 0xFF] ^ fxd_crc_table[6][(a >> 8) & 0xFF] ^ fxd_crc_table[5][(a >> 16) & 0xFF] ^
-            fxd_crc_table[4][a >> 24] ^ fxd_crc_table[3][b & 0xFF] ^ fxd_crc_table[2][(b >> 8) & 0xFF] ^
-            fxd_crc_table[1][(b >> 16) & 0xFF] ^ fxd_crc_table[0][b >> 24];
+        c = fx_data_crc_table[7][a & 0xFF] ^ fx_data_crc_table[6][(a >> 8) & 0xFF] ^ fx_data_crc_table[5][(a >> 16) & 0xFF] ^
+            fx_data_crc_table[4][a >> 24] ^ fx_data_crc_table[3][b & 0xFF] ^ fx_data_crc_table[2][(b >> 8) & 0xFF] ^
+            fx_data_crc_table[1][(b >> 16) & 0xFF] ^ fx_data_crc_table[0][b >> 24];
         p += 8;
         length -= 8;
     }
-    while (length--) c = fxd_crc_table[0][(c ^ *p++) & 0xFF] ^ (c >> 8);
+    while (length--) c = fx_data_crc_table[0][(c ^ *p++) & 0xFF] ^ (c >> 8);
     return ~c;
 }
 
-uint32_t fxd_crc32(const void *bytes, size_t length) { return fxd_crc32_update(0, bytes, length); }
+uint32_t fx_data_crc32(const void *bytes, size_t length) { return fx_data_crc32_update(0, bytes, length); }
 
 /* ------------------------------------------------------------------- XXH64 */
 
@@ -101,7 +101,7 @@ static FX_ALWAYS_INLINE uint64_t rotl64(uint64_t x, unsigned r) { return (x << r
 static FX_ALWAYS_INLINE uint64_t xx_round(uint64_t acc, uint64_t input) { return rotl64(acc + input * XXP2, 31) * XXP1; }
 static FX_ALWAYS_INLINE uint64_t xx_merge(uint64_t h, uint64_t v) { return (h ^ xx_round(0, v)) * XXP1 + XXP4; }
 
-uint64_t fxd_xxh64(const void *bytes, size_t length, uint64_t seed) {
+uint64_t fx_data_xxh64(const void *bytes, size_t length, uint64_t seed) {
     const uint8_t *p = (const uint8_t *)bytes;
     const uint8_t *end = p + length;
     uint64_t h;
@@ -145,18 +145,18 @@ uint64_t fxd_xxh64(const void *bytes, size_t length, uint64_t seed) {
     return h;
 }
 
-uint64_t fxd_fingerprint(const char *description, size_t length) { return fxd_xxh64(description, length, 0); }
+uint64_t fx_data_fingerprint(const char *description, size_t length) { return fx_data_xxh64(description, length, 0); }
 
 /* ------------------------------------------------------------------ zigzag */
 
 static FX_ALWAYS_INLINE uint64_t mask64(uint32_t bits) { return bits >= 64 ? UINT64_MAX : ((UINT64_C(1) << bits) - 1); }
 
-uint64_t fxd_zigzag(int64_t value, uint32_t bits) {
+uint64_t fx_data_zigzag(int64_t value, uint32_t bits) {
     if (!bits || bits > 64) return 0;
     return (((uint64_t)value << 1) ^ (uint64_t)(value >> 63)) & mask64(bits);
 }
 
-int64_t fxd_unzigzag(uint64_t value, uint32_t bits) {
+int64_t fx_data_unzigzag(uint64_t value, uint32_t bits) {
     if (!bits || bits > 64) return 0;
     value &= mask64(bits);
     return (int64_t)((value >> 1) ^ (UINT64_C(0) - (value & 1)));
@@ -172,7 +172,7 @@ static FX_ALWAYS_INLINE void mask128(uint64_t *lo, uint64_t *hi, uint32_t bits) 
     }
 }
 
-void fxd_zigzag128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
+void fx_data_zigzag128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
     if (!lo || !hi || !bits || bits > 128) return;
     /* The sign is the top bit of the value as `bits` wide; the caller's
        halves are sign-extended, so the top bit of hi is the same bit. */
@@ -186,7 +186,7 @@ void fxd_zigzag128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
     *hi = h;
 }
 
-void fxd_unzigzag128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
+void fx_data_unzigzag128(uint64_t *lo, uint64_t *hi, uint32_t bits) {
     if (!lo || !hi || !bits || bits > 128) return;
     uint64_t l = *lo, h = *hi;
     mask128(&l, &h, bits);
@@ -225,10 +225,10 @@ static FX_ALWAYS_INLINE size_t put_varint128(uint8_t *out, uint64_t lo, uint64_t
     return n;
 }
 
-size_t fxd_varint_put(uint8_t *out, uint64_t value) { return out ? put_varint64(out, value) : 0; }
-size_t fxd_varint_put128(uint8_t *out, uint64_t lo, uint64_t hi) { return out ? put_varint128(out, lo, hi) : 0; }
+size_t fx_data_varint_put(uint8_t *out, uint64_t value) { return out ? put_varint64(out, value) : 0; }
+size_t fx_data_varint_put128(uint8_t *out, uint64_t lo, uint64_t hi) { return out ? put_varint128(out, lo, hi) : 0; }
 
-size_t fxd_varint_size(uint64_t value) {
+size_t fx_data_varint_size(uint64_t value) {
     size_t n = 1;
     while (value >= 0x80) {
         value >>= 7;
@@ -243,29 +243,29 @@ size_t fxd_varint_size(uint64_t value) {
 static FX_ALWAYS_INLINE int get_varint64(const uint8_t *p, size_t n, uint32_t bits, uint64_t *value, size_t *consumed) {
     if (FX_LIKELY(n != 0 && p[0] < 0x80)) {
         uint64_t v = p[0];
-        if (FX_UNLIKELY(bits < 7 && (v >> bits) != 0)) return FXD_OVERFLOW;
+        if (FX_UNLIKELY(bits < 7 && (v >> bits) != 0)) return FX_DATA_OVERFLOW;
         *value = v;
         *consumed = 1;
-        return FXD_OK;
+        return FX_DATA_OK;
     }
     uint64_t r = 0;
     uint32_t shift = 0;
     for (size_t i = 0; i < n; ++i) {
         uint64_t s = p[i] & 0x7F;
         if (shift >= bits) {
-            if (s) return FXD_OVERFLOW;
+            if (s) return FX_DATA_OVERFLOW;
         } else {
-            if (bits - shift < 7 && (s >> (bits - shift)) != 0) return FXD_OVERFLOW;
+            if (bits - shift < 7 && (s >> (bits - shift)) != 0) return FX_DATA_OVERFLOW;
             r |= s << shift;
             shift += 7;
         }
         if (!(p[i] & 0x80)) {
             *value = r;
             *consumed = i + 1;
-            return FXD_OK;
+            return FX_DATA_OK;
         }
     }
-    return FXD_TRUNCATED;
+    return FX_DATA_TRUNCATED;
 }
 
 static FX_ALWAYS_INLINE int get_varint128(const uint8_t *p, size_t n, uint32_t bits, uint64_t *lo, uint64_t *hi, size_t *consumed) {
@@ -274,9 +274,9 @@ static FX_ALWAYS_INLINE int get_varint128(const uint8_t *p, size_t n, uint32_t b
     for (size_t i = 0; i < n; ++i) {
         uint64_t s = p[i] & 0x7F;
         if (shift >= bits) {
-            if (s) return FXD_OVERFLOW;
+            if (s) return FX_DATA_OVERFLOW;
         } else {
-            if (bits - shift < 7 && (s >> (bits - shift)) != 0) return FXD_OVERFLOW;
+            if (bits - shift < 7 && (s >> (bits - shift)) != 0) return FX_DATA_OVERFLOW;
             if (shift < 64) {
                 l |= s << shift;
                 if (shift > 57) h |= s >> (64 - shift);
@@ -289,19 +289,19 @@ static FX_ALWAYS_INLINE int get_varint128(const uint8_t *p, size_t n, uint32_t b
             *lo = l;
             *hi = h;
             *consumed = i + 1;
-            return FXD_OK;
+            return FX_DATA_OK;
         }
     }
-    return FXD_TRUNCATED;
+    return FX_DATA_TRUNCATED;
 }
 
-int fxd_varint_get(const uint8_t *bytes, size_t length, uint32_t bits, uint64_t *value, size_t *consumed) {
-    if ((!bytes && length) || !value || !consumed || !bits || bits > 64) return FXD_INVALID_ARGUMENT;
+int fx_data_varint_get(const uint8_t *bytes, size_t length, uint32_t bits, uint64_t *value, size_t *consumed) {
+    if ((!bytes && length) || !value || !consumed || !bits || bits > 64) return FX_DATA_INVALID_ARGUMENT;
     return get_varint64(bytes, length, bits, value, consumed);
 }
 
-int fxd_varint_get128(const uint8_t *bytes, size_t length, uint32_t bits, uint64_t *lo, uint64_t *hi, size_t *consumed) {
-    if ((!bytes && length) || !lo || !hi || !consumed || !bits || bits > 128) return FXD_INVALID_ARGUMENT;
+int fx_data_varint_get128(const uint8_t *bytes, size_t length, uint32_t bits, uint64_t *lo, uint64_t *hi, size_t *consumed) {
+    if ((!bytes && length) || !lo || !hi || !consumed || !bits || bits > 128) return FX_DATA_INVALID_ARGUMENT;
     return get_varint128(bytes, length, bits, lo, hi, consumed);
 }
 
@@ -331,12 +331,12 @@ static FX_ALWAYS_INLINE size_t encode_int(uint8_t *out, int64_t v, uint32_t bits
     return put_varint64(out, (((uint64_t)v << 1) ^ (uint64_t)(v >> 63)) & mask64(bits));
 }
 
-size_t fxd_encode_uint(uint8_t *out, uint64_t value, uint32_t bits) {
+size_t fx_data_encode_uint(uint8_t *out, uint64_t value, uint32_t bits) {
     if (!out || !bits || bits > 64 || (value & ~mask64(bits))) return 0;
     return encode_uint(out, value, bits);
 }
 
-size_t fxd_encode_int(uint8_t *out, int64_t value, uint32_t bits) {
+size_t fx_data_encode_int(uint8_t *out, int64_t value, uint32_t bits) {
     if (!out || !bits || bits > 64 || !fits_signed(value, bits)) return 0;
     return encode_int(out, value, bits);
 }
@@ -362,33 +362,33 @@ static int fits128(uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed) 
     return above == sign_word;
 }
 
-size_t fxd_encode_int128(uint8_t *out, uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed) {
+size_t fx_data_encode_int128(uint8_t *out, uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed) {
     if (!out || !bits || bits > 128 || !fits128(lo, hi, bits, is_signed)) return 0;
     if (bits <= 8) {
         out[0] = (uint8_t)lo;
         return 1;
     }
-    if (is_signed) fxd_zigzag128(&lo, &hi, bits);
+    if (is_signed) fx_data_zigzag128(&lo, &hi, bits);
     return put_varint128(out, lo, hi);
 }
 
-size_t fxd_int_size(uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed) {
-    uint8_t scratch[FXD_MAX_INT_SIZE];
-    return fxd_encode_int128(scratch, lo, hi, bits, is_signed);
+size_t fx_data_int_size(uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed) {
+    uint8_t scratch[FX_DATA_MAX_INT_SIZE];
+    return fx_data_encode_int128(scratch, lo, hi, bits, is_signed);
 }
 
 static FX_ALWAYS_INLINE int decode_small(const uint8_t *p, size_t n, uint32_t bits, uint32_t is_signed, int64_t *out) {
-    if (FX_UNLIKELY(n == 0)) return FXD_TRUNCATED;
+    if (FX_UNLIKELY(n == 0)) return FX_DATA_TRUNCATED;
     if (is_signed) {
         int64_t v = (int8_t)p[0];
-        if (!fits_signed(v, bits)) return FXD_OVERFLOW;
+        if (!fits_signed(v, bits)) return FX_DATA_OVERFLOW;
         *out = v;
     } else {
         uint64_t v = p[0];
-        if (bits < 8 && (v >> bits)) return FXD_OVERFLOW;
+        if (bits < 8 && (v >> bits)) return FX_DATA_OVERFLOW;
         *out = (int64_t)v;
     }
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 static FX_ALWAYS_INLINE int decode_uint(const uint8_t *p, size_t n, uint32_t bits, uint64_t *value, size_t *consumed) {
@@ -398,7 +398,7 @@ static FX_ALWAYS_INLINE int decode_uint(const uint8_t *p, size_t n, uint32_t bit
         if (s) return s;
         *value = (uint64_t)v;
         *consumed = 1;
-        return FXD_OK;
+        return FX_DATA_OK;
     }
     return get_varint64(p, n, bits, value, consumed);
 }
@@ -408,27 +408,27 @@ static FX_ALWAYS_INLINE int decode_int(const uint8_t *p, size_t n, uint32_t bits
         int s = decode_small(p, n, bits, 1, value);
         if (s) return s;
         *consumed = 1;
-        return FXD_OK;
+        return FX_DATA_OK;
     }
     uint64_t raw;
     int s = get_varint64(p, n, bits, &raw, consumed);
     if (s) return s;
     *value = (int64_t)((raw >> 1) ^ (UINT64_C(0) - (raw & 1)));
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_decode_uint(const uint8_t *bytes, size_t length, uint32_t bits, uint64_t *value, size_t *consumed) {
-    if ((!bytes && length) || !value || !consumed || !bits || bits > 64) return FXD_INVALID_ARGUMENT;
+int fx_data_decode_uint(const uint8_t *bytes, size_t length, uint32_t bits, uint64_t *value, size_t *consumed) {
+    if ((!bytes && length) || !value || !consumed || !bits || bits > 64) return FX_DATA_INVALID_ARGUMENT;
     return decode_uint(bytes, length, bits, value, consumed);
 }
 
-int fxd_decode_int(const uint8_t *bytes, size_t length, uint32_t bits, int64_t *value, size_t *consumed) {
-    if ((!bytes && length) || !value || !consumed || !bits || bits > 64) return FXD_INVALID_ARGUMENT;
+int fx_data_decode_int(const uint8_t *bytes, size_t length, uint32_t bits, int64_t *value, size_t *consumed) {
+    if ((!bytes && length) || !value || !consumed || !bits || bits > 64) return FX_DATA_INVALID_ARGUMENT;
     return decode_int(bytes, length, bits, value, consumed);
 }
 
-int fxd_decode_int128(const uint8_t *bytes, size_t length, uint32_t bits, uint32_t is_signed, uint64_t *lo, uint64_t *hi, size_t *consumed) {
-    if ((!bytes && length) || !lo || !hi || !consumed || !bits || bits > 128) return FXD_INVALID_ARGUMENT;
+int fx_data_decode_int128(const uint8_t *bytes, size_t length, uint32_t bits, uint32_t is_signed, uint64_t *lo, uint64_t *hi, size_t *consumed) {
+    if ((!bytes && length) || !lo || !hi || !consumed || !bits || bits > 128) return FX_DATA_INVALID_ARGUMENT;
     if (bits <= 8) {
         int64_t v;
         int s = decode_small(bytes, length, bits, is_signed, &v);
@@ -436,17 +436,17 @@ int fxd_decode_int128(const uint8_t *bytes, size_t length, uint32_t bits, uint32
         *lo = (uint64_t)v;
         *hi = is_signed ? (uint64_t)(v >> 63) : 0;
         *consumed = 1;
-        return FXD_OK;
+        return FX_DATA_OK;
     }
     uint64_t l, h;
     int s = get_varint128(bytes, length, bits, &l, &h, consumed);
     if (s) return s;
     if (is_signed) {
-        fxd_unzigzag128(&l, &h, bits);
+        fx_data_unzigzag128(&l, &h, bits);
     }
     *lo = l;
     *hi = h;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 static FX_ALWAYS_INLINE int decode_count(const uint8_t *p, size_t n, size_t min_size, uint64_t *count, size_t *consumed) {
@@ -455,27 +455,27 @@ static FX_ALWAYS_INLINE int decode_count(const uint8_t *p, size_t n, size_t min_
     int s = get_varint64(p, n, 64, &claimed, &used);
     if (s) return s;
     if (min_size == 0) min_size = 1;
-    if (claimed > (uint64_t)((n - used) / min_size)) return FXD_TOO_MANY_ELEMENTS;
+    if (claimed > (uint64_t)((n - used) / min_size)) return FX_DATA_TOO_MANY_ELEMENTS;
     *count = claimed;
     *consumed = used;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_decode_count(const uint8_t *bytes, size_t length, size_t min_element_size, uint64_t *count, size_t *consumed) {
-    if ((!bytes && length) || !count || !consumed) return FXD_INVALID_ARGUMENT;
+int fx_data_decode_count(const uint8_t *bytes, size_t length, size_t min_element_size, uint64_t *count, size_t *consumed) {
+    if ((!bytes && length) || !count || !consumed) return FX_DATA_INVALID_ARGUMENT;
     return decode_count(bytes, length, min_element_size, count, consumed);
 }
 
-int fxd_decode_arm(const uint8_t *bytes, size_t length, uint64_t arm_count, uint64_t *arm, size_t *consumed) {
-    if ((!bytes && length) || !arm || !consumed) return FXD_INVALID_ARGUMENT;
+int fx_data_decode_arm(const uint8_t *bytes, size_t length, uint64_t arm_count, uint64_t *arm, size_t *consumed) {
+    if ((!bytes && length) || !arm || !consumed) return FX_DATA_INVALID_ARGUMENT;
     uint64_t v;
     size_t used;
     int s = get_varint64(bytes, length, 64, &v, &used);
     if (s) return s;
-    if (v >= arm_count) return FXD_BAD_UNION;
+    if (v >= arm_count) return FX_DATA_BAD_UNION;
     *arm = v;
     *consumed = used;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 /* ------------------------------------------------------ runs of integers */
@@ -522,7 +522,7 @@ static FX_ALWAYS_INLINE uint64_t wire_value(uint64_t raw, uint32_t bits, uint32_
 
 /* A loop specialised per stride and signedness, so the common []u32 is a
    tight load-test-store over memory. */
-#define FXD_ENCODE_LOOP(STRIDE, SIGNED)                                                         \
+#define FX_DATA_ENCODE_LOOP(STRIDE, SIGNED)                                                         \
     for (; i < count; ++i) {                                                                    \
         uint64_t v = wire_value(load_native(src + i * (STRIDE), (STRIDE)), bits, (SIGNED));     \
         if (small) {                                                                            \
@@ -530,10 +530,10 @@ static FX_ALWAYS_INLINE uint64_t wire_value(uint64_t raw, uint32_t bits, uint32_
             out[pos++] = (uint8_t)v;                                                            \
         } else if (FX_LIKELY(v < 0x80 && pos < capacity)) {                                    \
             out[pos++] = (uint8_t)v;                                                            \
-        } else if (FX_LIKELY(capacity - pos >= FXD_MAX_VARINT64_SIZE)) {                       \
+        } else if (FX_LIKELY(capacity - pos >= FX_DATA_MAX_VARINT64_SIZE)) {                       \
             pos += put_varint64(out + pos, v);                                                  \
         } else {                                                                                \
-            uint8_t tmp[FXD_MAX_VARINT64_SIZE];                                                 \
+            uint8_t tmp[FX_DATA_MAX_VARINT64_SIZE];                                                 \
             size_t k = put_varint64(tmp, v);                                                    \
             if (k > capacity - pos) break;                                                      \
             memcpy(out + pos, tmp, k);                                                          \
@@ -541,39 +541,39 @@ static FX_ALWAYS_INLINE uint64_t wire_value(uint64_t raw, uint32_t bits, uint32_
         }                                                                                       \
     }
 
-int fxd_encode_ints(uint8_t *out, size_t capacity, const void *values, size_t count, size_t stride,
+int fx_data_encode_ints(uint8_t *out, size_t capacity, const void *values, size_t count, size_t stride,
                     uint32_t bits, uint32_t is_signed, size_t *done, size_t *written) {
-    if (!done || !written || (!out && capacity) || (!values && count) || !stride_ok(stride, bits)) return FXD_INVALID_ARGUMENT;
+    if (!done || !written || (!out && capacity) || (!values && count) || !stride_ok(stride, bits)) return FX_DATA_INVALID_ARGUMENT;
     const uint8_t *src = (const uint8_t *)values;
     const int small = bits <= 8;
     size_t i = 0, pos = 0;
     is_signed = is_signed ? 1 : 0;
     if (is_signed) {
         switch (stride) {
-        case 1: FXD_ENCODE_LOOP(1, 1) break;
-        case 2: FXD_ENCODE_LOOP(2, 1) break;
-        case 4: FXD_ENCODE_LOOP(4, 1) break;
-        default: FXD_ENCODE_LOOP(8, 1) break;
+        case 1: FX_DATA_ENCODE_LOOP(1, 1) break;
+        case 2: FX_DATA_ENCODE_LOOP(2, 1) break;
+        case 4: FX_DATA_ENCODE_LOOP(4, 1) break;
+        default: FX_DATA_ENCODE_LOOP(8, 1) break;
         }
     } else {
         switch (stride) {
-        case 1: FXD_ENCODE_LOOP(1, 0) break;
-        case 2: FXD_ENCODE_LOOP(2, 0) break;
-        case 4: FXD_ENCODE_LOOP(4, 0) break;
-        default: FXD_ENCODE_LOOP(8, 0) break;
+        case 1: FX_DATA_ENCODE_LOOP(1, 0) break;
+        case 2: FX_DATA_ENCODE_LOOP(2, 0) break;
+        case 4: FX_DATA_ENCODE_LOOP(4, 0) break;
+        default: FX_DATA_ENCODE_LOOP(8, 0) break;
         }
     }
     *done = i;
     *written = pos;
-    return i == count ? FXD_OK : FXD_NO_SPACE;
+    return i == count ? FX_DATA_OK : FX_DATA_NO_SPACE;
 }
 
-#define FXD_DECODE_LOOP(STRIDE, SIGNED)                                                          \
+#define FX_DATA_DECODE_LOOP(STRIDE, SIGNED)                                                          \
     for (; i < count; ++i) {                                                                     \
         uint64_t v;                                                                              \
         if (small) {                                                                             \
             int64_t sv;                                                                          \
-            if (pos == length) { status = FXD_TRUNCATED; break; }                                \
+            if (pos == length) { status = FX_DATA_TRUNCATED; break; }                                \
             status = decode_small(src + pos, 1, bits, (SIGNED), &sv);                            \
             if (status) break;                                                                   \
             v = (uint64_t)sv;                                                                    \
@@ -591,27 +591,27 @@ int fxd_encode_ints(uint8_t *out, size_t capacity, const void *values, size_t co
         store_native(dst + i * (STRIDE), (STRIDE), v);                                           \
     }
 
-int fxd_decode_ints(const uint8_t *bytes, size_t length, void *values, size_t count, size_t stride,
+int fx_data_decode_ints(const uint8_t *bytes, size_t length, void *values, size_t count, size_t stride,
                     uint32_t bits, uint32_t is_signed, size_t *done, size_t *consumed) {
-    if (!done || !consumed || (!bytes && length) || (!values && count) || !stride_ok(stride, bits)) return FXD_INVALID_ARGUMENT;
+    if (!done || !consumed || (!bytes && length) || (!values && count) || !stride_ok(stride, bits)) return FX_DATA_INVALID_ARGUMENT;
     const uint8_t *src = bytes;
     uint8_t *dst = (uint8_t *)values;
     const int small = bits <= 8;
     size_t i = 0, pos = 0;
-    int status = FXD_OK;
+    int status = FX_DATA_OK;
     if (is_signed) {
         switch (stride) {
-        case 1: FXD_DECODE_LOOP(1, 1) break;
-        case 2: FXD_DECODE_LOOP(2, 1) break;
-        case 4: FXD_DECODE_LOOP(4, 1) break;
-        default: FXD_DECODE_LOOP(8, 1) break;
+        case 1: FX_DATA_DECODE_LOOP(1, 1) break;
+        case 2: FX_DATA_DECODE_LOOP(2, 1) break;
+        case 4: FX_DATA_DECODE_LOOP(4, 1) break;
+        default: FX_DATA_DECODE_LOOP(8, 1) break;
         }
     } else {
         switch (stride) {
-        case 1: FXD_DECODE_LOOP(1, 0) break;
-        case 2: FXD_DECODE_LOOP(2, 0) break;
-        case 4: FXD_DECODE_LOOP(4, 0) break;
-        default: FXD_DECODE_LOOP(8, 0) break;
+        case 1: FX_DATA_DECODE_LOOP(1, 0) break;
+        case 2: FX_DATA_DECODE_LOOP(2, 0) break;
+        case 4: FX_DATA_DECODE_LOOP(4, 0) break;
+        default: FX_DATA_DECODE_LOOP(8, 0) break;
         }
     }
     *done = i;
@@ -621,89 +621,89 @@ int fxd_decode_ints(const uint8_t *bytes, size_t length, void *values, size_t co
 
 /* --------------------------------------------------------- header and frame */
 
-int fxd_header_write(uint8_t *out, size_t capacity, uint64_t fingerprint, uint32_t flags) {
-    if (!out) return FXD_INVALID_ARGUMENT;
-    if (capacity < FXD_HEADER_SIZE) return FXD_NO_SPACE;
-    out[0] = FXD_MAGIC_0;
-    out[1] = FXD_MAGIC_1;
-    out[2] = FXD_MAGIC_2;
-    out[3] = FXD_MAGIC_3;
-    out[4] = FXD_FORMAT_VERSION;
+int fx_data_header_write(uint8_t *out, size_t capacity, uint64_t fingerprint, uint32_t flags) {
+    if (!out) return FX_DATA_INVALID_ARGUMENT;
+    if (capacity < FX_DATA_HEADER_SIZE) return FX_DATA_NO_SPACE;
+    out[0] = FX_DATA_MAGIC_0;
+    out[1] = FX_DATA_MAGIC_1;
+    out[2] = FX_DATA_MAGIC_2;
+    out[3] = FX_DATA_MAGIC_3;
+    out[4] = FX_DATA_FORMAT_VERSION;
     out[5] = (uint8_t)flags;
     store64(out + 6, fingerprint);
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_header_read(const uint8_t *bytes, size_t length, uint64_t *fingerprint, uint32_t *flags) {
-    if (!bytes && length) return FXD_INVALID_ARGUMENT;
-    if (length < FXD_HEADER_SIZE) return FXD_NOT_FLUXION_DATA;
-    if (bytes[0] != FXD_MAGIC_0 || bytes[1] != FXD_MAGIC_1 || bytes[2] != FXD_MAGIC_2 || bytes[3] != FXD_MAGIC_3)
-        return FXD_NOT_FLUXION_DATA;
-    if (bytes[4] != FXD_FORMAT_VERSION) return FXD_UNSUPPORTED_VERSION;
+int fx_data_header_read(const uint8_t *bytes, size_t length, uint64_t *fingerprint, uint32_t *flags) {
+    if (!bytes && length) return FX_DATA_INVALID_ARGUMENT;
+    if (length < FX_DATA_HEADER_SIZE) return FX_DATA_NOT_FLUXION_DATA;
+    if (bytes[0] != FX_DATA_MAGIC_0 || bytes[1] != FX_DATA_MAGIC_1 || bytes[2] != FX_DATA_MAGIC_2 || bytes[3] != FX_DATA_MAGIC_3)
+        return FX_DATA_NOT_FLUXION_DATA;
+    if (bytes[4] != FX_DATA_FORMAT_VERSION) return FX_DATA_UNSUPPORTED_VERSION;
     if (fingerprint) *fingerprint = load64(bytes + 6);
     if (flags) *flags = bytes[5];
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-size_t fxd_frame_size(size_t payload_length, uint32_t checksum) {
-    return FXD_HEADER_SIZE + payload_length + (checksum ? FXD_CHECKSUM_SIZE : 0);
+size_t fx_data_frame_size(size_t payload_length, uint32_t checksum) {
+    return FX_DATA_HEADER_SIZE + payload_length + (checksum ? FX_DATA_CHECKSUM_SIZE : 0);
 }
 
-int fxd_frame_seal(uint8_t *file, size_t file_length, uint64_t fingerprint, uint32_t checksum) {
-    size_t tail = checksum ? FXD_CHECKSUM_SIZE : 0;
-    if (!file || file_length < FXD_HEADER_SIZE + tail) return FXD_INVALID_ARGUMENT;
-    fxd_header_write(file, file_length, fingerprint, checksum ? FXD_FLAG_CHECKSUM : 0);
+int fx_data_frame_seal(uint8_t *file, size_t file_length, uint64_t fingerprint, uint32_t checksum) {
+    size_t tail = checksum ? FX_DATA_CHECKSUM_SIZE : 0;
+    if (!file || file_length < FX_DATA_HEADER_SIZE + tail) return FX_DATA_INVALID_ARGUMENT;
+    fx_data_header_write(file, file_length, fingerprint, checksum ? FX_DATA_FLAG_CHECKSUM : 0);
     if (checksum) {
-        size_t payload_length = file_length - FXD_HEADER_SIZE - tail;
-        store32(file + FXD_HEADER_SIZE + payload_length, fxd_crc32(file + FXD_HEADER_SIZE, payload_length));
+        size_t payload_length = file_length - FX_DATA_HEADER_SIZE - tail;
+        store32(file + FX_DATA_HEADER_SIZE + payload_length, fx_data_crc32(file + FX_DATA_HEADER_SIZE, payload_length));
     }
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_frame_open(const uint8_t *file, size_t length, uint64_t expected, uint32_t check_schema,
+int fx_data_frame_open(const uint8_t *file, size_t length, uint64_t expected, uint32_t check_schema,
                    const uint8_t **payload, size_t *payload_length, uint64_t *fingerprint) {
     uint64_t held;
     uint32_t flags;
-    int s = fxd_header_read(file, length, &held, &flags);
+    int s = fx_data_header_read(file, length, &held, &flags);
     if (s) return s;
-    if (check_schema && held != expected) return FXD_SCHEMA_MISMATCH;
-    const uint8_t *p = file + FXD_HEADER_SIZE;
-    size_t n = length - FXD_HEADER_SIZE;
-    if (flags & FXD_FLAG_CHECKSUM) {
-        if (n < FXD_CHECKSUM_SIZE) return FXD_TRUNCATED;
-        uint32_t stated = load32(p + n - FXD_CHECKSUM_SIZE);
-        n -= FXD_CHECKSUM_SIZE;
-        if (fxd_crc32(p, n) != stated) return FXD_BAD_CHECKSUM;
+    if (check_schema && held != expected) return FX_DATA_SCHEMA_MISMATCH;
+    const uint8_t *p = file + FX_DATA_HEADER_SIZE;
+    size_t n = length - FX_DATA_HEADER_SIZE;
+    if (flags & FX_DATA_FLAG_CHECKSUM) {
+        if (n < FX_DATA_CHECKSUM_SIZE) return FX_DATA_TRUNCATED;
+        uint32_t stated = load32(p + n - FX_DATA_CHECKSUM_SIZE);
+        n -= FX_DATA_CHECKSUM_SIZE;
+        if (fx_data_crc32(p, n) != stated) return FX_DATA_BAD_CHECKSUM;
     }
     if (payload) *payload = p;
     if (payload_length) *payload_length = n;
     if (fingerprint) *fingerprint = held;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 /* ------------------------------------------------------------------ writer */
 
-void fxd_writer_init_fixed(fxd_writer *w, uint8_t *buffer, size_t capacity) {
+void fx_data_writer_init_fixed(fx_data_writer *w, uint8_t *buffer, size_t capacity) {
     if (!w) return;
     w->bytes = buffer;
     w->length = 0;
     w->capacity = buffer ? capacity : 0;
     w->realloc_fn = 0;
     w->context = 0;
-    w->status = FXD_OK;
+    w->status = FX_DATA_OK;
 }
 
-void fxd_writer_init_alloc(fxd_writer *w, fxd_realloc_fn realloc_fn, void *context) {
+void fx_data_writer_init_alloc(fx_data_writer *w, fx_data_realloc_fn realloc_fn, void *context) {
     if (!w) return;
     w->bytes = 0;
     w->length = 0;
     w->capacity = 0;
     w->realloc_fn = realloc_fn;
     w->context = context;
-    w->status = realloc_fn ? FXD_OK : FXD_INVALID_ARGUMENT;
+    w->status = realloc_fn ? FX_DATA_OK : FX_DATA_INVALID_ARGUMENT;
 }
 
-void fxd_writer_release(fxd_writer *w) {
+void fx_data_writer_release(fx_data_writer *w) {
     if (!w) return;
     if (w->realloc_fn && w->bytes) w->realloc_fn(w->context, w->bytes, w->capacity, 0);
     w->bytes = 0;
@@ -711,135 +711,135 @@ void fxd_writer_release(fxd_writer *w) {
     w->capacity = 0;
 }
 
-static int writer_grow(fxd_writer *w, size_t additional) {
-    if (!w->realloc_fn) return w->status = FXD_NO_SPACE;
-    if (additional > SIZE_MAX - w->length) return w->status = FXD_OUT_OF_MEMORY;
+static int writer_grow(fx_data_writer *w, size_t additional) {
+    if (!w->realloc_fn) return w->status = FX_DATA_NO_SPACE;
+    if (additional > SIZE_MAX - w->length) return w->status = FX_DATA_OUT_OF_MEMORY;
     size_t need = w->length + additional;
     size_t cap = w->capacity ? w->capacity : 64;
     while (cap < need) cap = cap > SIZE_MAX / 2 ? need : cap * 2;
     uint8_t *p = (uint8_t *)w->realloc_fn(w->context, w->bytes, w->capacity, cap);
-    if (!p) return w->status = FXD_OUT_OF_MEMORY;
+    if (!p) return w->status = FX_DATA_OUT_OF_MEMORY;
     w->bytes = p;
     w->capacity = cap;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-static FX_ALWAYS_INLINE int writer_room(fxd_writer *w, size_t additional) {
+static FX_ALWAYS_INLINE int writer_room(fx_data_writer *w, size_t additional) {
     if (FX_UNLIKELY(w->status)) return w->status;
-    if (FX_LIKELY(w->capacity - w->length >= additional)) return FXD_OK;
+    if (FX_LIKELY(w->capacity - w->length >= additional)) return FX_DATA_OK;
     return writer_grow(w, additional);
 }
 
-int fxd_writer_reserve(fxd_writer *w, size_t additional) {
-    if (!w) return FXD_INVALID_ARGUMENT;
+int fx_data_writer_reserve(fx_data_writer *w, size_t additional) {
+    if (!w) return FX_DATA_INVALID_ARGUMENT;
     return writer_room(w, additional);
 }
 
-int fxd_write_raw(fxd_writer *w, const void *bytes, size_t length) {
-    if (!w || (!bytes && length)) return FXD_INVALID_ARGUMENT;
+int fx_data_write_raw(fx_data_writer *w, const void *bytes, size_t length) {
+    if (!w || (!bytes && length)) return FX_DATA_INVALID_ARGUMENT;
     int s = writer_room(w, length);
     if (s) return s;
     if (length) memcpy(w->bytes + w->length, bytes, length);
     w->length += length;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-static int write_byte(fxd_writer *w, uint8_t b) {
+static int write_byte(fx_data_writer *w, uint8_t b) {
     int s = writer_room(w, 1);
     if (s) return s;
     w->bytes[w->length++] = b;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_write_bool(fxd_writer *w, uint32_t value) { return w ? write_byte(w, value ? 1 : 0) : FXD_INVALID_ARGUMENT; }
-int fxd_write_optional(fxd_writer *w, uint32_t present) { return fxd_write_bool(w, present); }
+int fx_data_write_bool(fx_data_writer *w, uint32_t value) { return w ? write_byte(w, value ? 1 : 0) : FX_DATA_INVALID_ARGUMENT; }
+int fx_data_write_optional(fx_data_writer *w, uint32_t present) { return fx_data_write_bool(w, present); }
 
 /* An integer field, which a fixed writer may only take if it fits whole. */
-static int write_encoded(fxd_writer *w, const uint8_t *tmp, size_t n) {
-    if (!n) return w->status = FXD_INVALID_ARGUMENT;
-    return fxd_write_raw(w, tmp, n);
+static int write_encoded(fx_data_writer *w, const uint8_t *tmp, size_t n) {
+    if (!n) return w->status = FX_DATA_INVALID_ARGUMENT;
+    return fx_data_write_raw(w, tmp, n);
 }
 
-int fxd_write_uint(fxd_writer *w, uint64_t value, uint32_t bits) {
-    if (!w) return FXD_INVALID_ARGUMENT;
+int fx_data_write_uint(fx_data_writer *w, uint64_t value, uint32_t bits) {
+    if (!w) return FX_DATA_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    if (FX_LIKELY(bits > 8 && bits <= 64 && w->capacity - w->length >= FXD_MAX_VARINT64_SIZE && !(value & ~mask64(bits)))) {
+    if (FX_LIKELY(bits > 8 && bits <= 64 && w->capacity - w->length >= FX_DATA_MAX_VARINT64_SIZE && !(value & ~mask64(bits)))) {
         w->length += put_varint64(w->bytes + w->length, value);
-        return FXD_OK;
+        return FX_DATA_OK;
     }
-    uint8_t tmp[FXD_MAX_INT_SIZE];
-    return write_encoded(w, tmp, fxd_encode_uint(tmp, value, bits));
+    uint8_t tmp[FX_DATA_MAX_INT_SIZE];
+    return write_encoded(w, tmp, fx_data_encode_uint(tmp, value, bits));
 }
 
-int fxd_write_int(fxd_writer *w, int64_t value, uint32_t bits) {
-    if (!w) return FXD_INVALID_ARGUMENT;
+int fx_data_write_int(fx_data_writer *w, int64_t value, uint32_t bits) {
+    if (!w) return FX_DATA_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    uint8_t tmp[FXD_MAX_INT_SIZE];
-    return write_encoded(w, tmp, fxd_encode_int(tmp, value, bits));
+    uint8_t tmp[FX_DATA_MAX_INT_SIZE];
+    return write_encoded(w, tmp, fx_data_encode_int(tmp, value, bits));
 }
 
-int fxd_write_int128(fxd_writer *w, uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed) {
-    if (!w) return FXD_INVALID_ARGUMENT;
+int fx_data_write_int128(fx_data_writer *w, uint64_t lo, uint64_t hi, uint32_t bits, uint32_t is_signed) {
+    if (!w) return FX_DATA_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    uint8_t tmp[FXD_MAX_INT_SIZE];
-    return write_encoded(w, tmp, fxd_encode_int128(tmp, lo, hi, bits, is_signed));
+    uint8_t tmp[FX_DATA_MAX_INT_SIZE];
+    return write_encoded(w, tmp, fx_data_encode_int128(tmp, lo, hi, bits, is_signed));
 }
 
-int fxd_write_f16(fxd_writer *w, uint16_t bits) {
+int fx_data_write_f16(fx_data_writer *w, uint16_t bits) {
     uint8_t b[2];
     store16(b, bits);
-    return fxd_write_raw(w, b, 2);
+    return fx_data_write_raw(w, b, 2);
 }
 
-int fxd_write_f32(fxd_writer *w, float value) {
+int fx_data_write_f32(fx_data_writer *w, float value) {
     uint32_t bits;
     uint8_t b[4];
     memcpy(&bits, &value, 4);
     store32(b, bits);
-    return fxd_write_raw(w, b, 4);
+    return fx_data_write_raw(w, b, 4);
 }
 
-int fxd_write_f64(fxd_writer *w, double value) {
+int fx_data_write_f64(fx_data_writer *w, double value) {
     uint64_t bits;
     uint8_t b[8];
     memcpy(&bits, &value, 8);
     store64(b, bits);
-    return fxd_write_raw(w, b, 8);
+    return fx_data_write_raw(w, b, 8);
 }
 
-int fxd_write_length(fxd_writer *w, uint64_t length) {
-    if (!w) return FXD_INVALID_ARGUMENT;
+int fx_data_write_length(fx_data_writer *w, uint64_t length) {
+    if (!w) return FX_DATA_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    if (FX_LIKELY(w->capacity - w->length >= FXD_MAX_VARINT64_SIZE)) {
+    if (FX_LIKELY(w->capacity - w->length >= FX_DATA_MAX_VARINT64_SIZE)) {
         w->length += put_varint64(w->bytes + w->length, length);
-        return FXD_OK;
+        return FX_DATA_OK;
     }
     /* Grown, or - a fixed buffer - with room for this one exactly. */
-    uint8_t tmp[FXD_MAX_VARINT64_SIZE];
-    return fxd_write_raw(w, tmp, put_varint64(tmp, length));
+    uint8_t tmp[FX_DATA_MAX_VARINT64_SIZE];
+    return fx_data_write_raw(w, tmp, put_varint64(tmp, length));
 }
 
-int fxd_write_bytes(fxd_writer *w, const void *bytes, size_t length) {
-    if (!w || (!bytes && length)) return FXD_INVALID_ARGUMENT;
+int fx_data_write_bytes(fx_data_writer *w, const void *bytes, size_t length) {
+    if (!w || (!bytes && length)) return FX_DATA_INVALID_ARGUMENT;
     size_t at = w->length;
-    int s = fxd_write_length(w, length);
-    if (!s) s = fxd_write_raw(w, bytes, length);
+    int s = fx_data_write_length(w, length);
+    if (!s) s = fx_data_write_raw(w, bytes, length);
     if (s) w->length = at;
     return s;
 }
 
-int fxd_write_ints(fxd_writer *w, const void *values, size_t count, size_t stride, uint32_t bits, uint32_t is_signed) {
-    if (!w) return FXD_INVALID_ARGUMENT;
+int fx_data_write_ints(fx_data_writer *w, const void *values, size_t count, size_t stride, uint32_t bits, uint32_t is_signed) {
+    if (!w) return FX_DATA_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    if (!stride_ok(stride, bits) || (!values && count)) return w->status = FXD_INVALID_ARGUMENT;
+    if (!stride_ok(stride, bits) || (!values && count)) return w->status = FX_DATA_INVALID_ARGUMENT;
     const uint8_t *src = (const uint8_t *)values;
     size_t start = w->length;
     while (count) {
         /* Room for the worst case where we can grow, else what there is. */
         if (w->realloc_fn) {
-            size_t want = count > SIZE_MAX / FXD_MAX_VARINT64_SIZE ? SIZE_MAX / 2 : count * FXD_MAX_VARINT64_SIZE;
+            size_t want = count > SIZE_MAX / FX_DATA_MAX_VARINT64_SIZE ? SIZE_MAX / 2 : count * FX_DATA_MAX_VARINT64_SIZE;
             size_t room = w->capacity - w->length;
-            if (room < FXD_MAX_VARINT64_SIZE || (room < want && room < 4096)) {
+            if (room < FX_DATA_MAX_VARINT64_SIZE || (room < want && room < 4096)) {
                 int s = writer_room(w, want < 4096 ? want : 4096);
                 if (s) {
                     w->length = start;
@@ -848,25 +848,25 @@ int fxd_write_ints(fxd_writer *w, const void *values, size_t count, size_t strid
             }
         }
         size_t done, written;
-        int s = fxd_encode_ints(w->bytes + w->length, w->capacity - w->length, src, count, stride, bits, is_signed, &done, &written);
+        int s = fx_data_encode_ints(w->bytes + w->length, w->capacity - w->length, src, count, stride, bits, is_signed, &done, &written);
         w->length += written;
         src += done * stride;
         count -= done;
-        if (s == FXD_NO_SPACE && !w->realloc_fn) {
+        if (s == FX_DATA_NO_SPACE && !w->realloc_fn) {
             w->length = start;
-            return w->status = FXD_NO_SPACE;
+            return w->status = FX_DATA_NO_SPACE;
         }
-        if (s && s != FXD_NO_SPACE) {
+        if (s && s != FX_DATA_NO_SPACE) {
             w->length = start;
             return w->status = s;
         }
     }
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_write_f32s(fxd_writer *w, const float *values, size_t count) {
-    if (!w || (!values && count)) return FXD_INVALID_ARGUMENT;
-    if (count > SIZE_MAX / 4) return w->status = FXD_OUT_OF_MEMORY;
+int fx_data_write_f32s(fx_data_writer *w, const float *values, size_t count) {
+    if (!w || (!values && count)) return FX_DATA_INVALID_ARGUMENT;
+    if (count > SIZE_MAX / 4) return w->status = FX_DATA_OUT_OF_MEMORY;
     int s = writer_room(w, count * 4);
     if (s) return s;
     if (host_is_little()) {
@@ -879,12 +879,12 @@ int fxd_write_f32s(fxd_writer *w, const float *values, size_t count) {
         }
     }
     w->length += count * 4;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_write_f64s(fxd_writer *w, const double *values, size_t count) {
-    if (!w || (!values && count)) return FXD_INVALID_ARGUMENT;
-    if (count > SIZE_MAX / 8) return w->status = FXD_OUT_OF_MEMORY;
+int fx_data_write_f64s(fx_data_writer *w, const double *values, size_t count) {
+    if (!w || (!values && count)) return FX_DATA_INVALID_ARGUMENT;
+    if (count > SIZE_MAX / 8) return w->status = FX_DATA_OUT_OF_MEMORY;
     int s = writer_room(w, count * 8);
     if (s) return s;
     if (host_is_little()) {
@@ -897,158 +897,158 @@ int fxd_write_f64s(fxd_writer *w, const double *values, size_t count) {
         }
     }
     w->length += count * 8;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_write_frame_begin(fxd_writer *w, size_t *frame_start) {
-    static const uint8_t blank[FXD_HEADER_SIZE] = {0};
-    if (!w || !frame_start) return FXD_INVALID_ARGUMENT;
+int fx_data_write_frame_begin(fx_data_writer *w, size_t *frame_start) {
+    static const uint8_t blank[FX_DATA_HEADER_SIZE] = {0};
+    if (!w || !frame_start) return FX_DATA_INVALID_ARGUMENT;
     size_t at = w->length;
-    int s = fxd_write_raw(w, blank, FXD_HEADER_SIZE);
+    int s = fx_data_write_raw(w, blank, FX_DATA_HEADER_SIZE);
     if (s) return s;
     *frame_start = at;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_write_frame_end(fxd_writer *w, size_t frame_start, uint64_t fingerprint, uint32_t checksum) {
-    if (!w) return FXD_INVALID_ARGUMENT;
+int fx_data_write_frame_end(fx_data_writer *w, size_t frame_start, uint64_t fingerprint, uint32_t checksum) {
+    if (!w) return FX_DATA_INVALID_ARGUMENT;
     if (w->status) return w->status;
-    if (frame_start > w->length || w->length - frame_start < FXD_HEADER_SIZE) return w->status = FXD_INVALID_ARGUMENT;
+    if (frame_start > w->length || w->length - frame_start < FX_DATA_HEADER_SIZE) return w->status = FX_DATA_INVALID_ARGUMENT;
     if (checksum) {
-        int s = writer_room(w, FXD_CHECKSUM_SIZE);
+        int s = writer_room(w, FX_DATA_CHECKSUM_SIZE);
         if (s) return s;
-        w->length += FXD_CHECKSUM_SIZE;
+        w->length += FX_DATA_CHECKSUM_SIZE;
     }
-    return fxd_frame_seal(w->bytes + frame_start, w->length - frame_start, fingerprint, checksum);
+    return fx_data_frame_seal(w->bytes + frame_start, w->length - frame_start, fingerprint, checksum);
 }
 
 /* ------------------------------------------------------------------ reader */
 
-void fxd_reader_init(fxd_reader *r, const uint8_t *bytes, size_t length) {
+void fx_data_reader_init(fx_data_reader *r, const uint8_t *bytes, size_t length) {
     if (!r) return;
     r->bytes = bytes;
     r->length = bytes ? length : 0;
     r->at = 0;
 }
 
-size_t fxd_reader_remaining(const fxd_reader *r) { return r ? r->length - r->at : 0; }
+size_t fx_data_reader_remaining(const fx_data_reader *r) { return r ? r->length - r->at : 0; }
 
-int fxd_reader_open(fxd_reader *r, const uint8_t *file, size_t length, uint64_t expected, uint32_t check_schema) {
-    if (!r) return FXD_INVALID_ARGUMENT;
+int fx_data_reader_open(fx_data_reader *r, const uint8_t *file, size_t length, uint64_t expected, uint32_t check_schema) {
+    if (!r) return FX_DATA_INVALID_ARGUMENT;
     const uint8_t *payload;
     size_t n;
-    int s = fxd_frame_open(file, length, expected, check_schema, &payload, &n, 0);
+    int s = fx_data_frame_open(file, length, expected, check_schema, &payload, &n, 0);
     if (s) return s;
-    fxd_reader_init(r, payload, n);
-    return FXD_OK;
+    fx_data_reader_init(r, payload, n);
+    return FX_DATA_OK;
 }
 
 #define RD_P(r) ((r)->bytes + (r)->at)
 #define RD_N(r) ((r)->length - (r)->at)
 
-int fxd_read_raw(fxd_reader *r, size_t length, const uint8_t **bytes) {
-    if (!r || !bytes) return FXD_INVALID_ARGUMENT;
-    if (RD_N(r) < length) return FXD_TRUNCATED;
+int fx_data_read_raw(fx_data_reader *r, size_t length, const uint8_t **bytes) {
+    if (!r || !bytes) return FX_DATA_INVALID_ARGUMENT;
+    if (RD_N(r) < length) return FX_DATA_TRUNCATED;
     *bytes = RD_P(r);
     r->at += length;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_bool(fxd_reader *r, uint8_t *value) {
-    if (!r || !value) return FXD_INVALID_ARGUMENT;
-    if (!RD_N(r)) return FXD_TRUNCATED;
+int fx_data_read_bool(fx_data_reader *r, uint8_t *value) {
+    if (!r || !value) return FX_DATA_INVALID_ARGUMENT;
+    if (!RD_N(r)) return FX_DATA_TRUNCATED;
     uint8_t b = *RD_P(r);
-    if (b > 1) return FXD_BAD_BOOL;
+    if (b > 1) return FX_DATA_BAD_BOOL;
     *value = b;
     r->at += 1;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_optional(fxd_reader *r, uint8_t *present) { return fxd_read_bool(r, present); }
+int fx_data_read_optional(fx_data_reader *r, uint8_t *present) { return fx_data_read_bool(r, present); }
 
-int fxd_read_uint(fxd_reader *r, uint32_t bits, uint64_t *value) {
-    if (!r) return FXD_INVALID_ARGUMENT;
+int fx_data_read_uint(fx_data_reader *r, uint32_t bits, uint64_t *value) {
+    if (!r) return FX_DATA_INVALID_ARGUMENT;
     size_t used;
-    int s = fxd_decode_uint(RD_P(r), RD_N(r), bits, value, &used);
+    int s = fx_data_decode_uint(RD_P(r), RD_N(r), bits, value, &used);
     if (!s) r->at += used;
     return s;
 }
 
-int fxd_read_int(fxd_reader *r, uint32_t bits, int64_t *value) {
-    if (!r) return FXD_INVALID_ARGUMENT;
+int fx_data_read_int(fx_data_reader *r, uint32_t bits, int64_t *value) {
+    if (!r) return FX_DATA_INVALID_ARGUMENT;
     size_t used;
-    int s = fxd_decode_int(RD_P(r), RD_N(r), bits, value, &used);
+    int s = fx_data_decode_int(RD_P(r), RD_N(r), bits, value, &used);
     if (!s) r->at += used;
     return s;
 }
 
-int fxd_read_int128(fxd_reader *r, uint32_t bits, uint32_t is_signed, uint64_t *lo, uint64_t *hi) {
-    if (!r) return FXD_INVALID_ARGUMENT;
+int fx_data_read_int128(fx_data_reader *r, uint32_t bits, uint32_t is_signed, uint64_t *lo, uint64_t *hi) {
+    if (!r) return FX_DATA_INVALID_ARGUMENT;
     size_t used;
-    int s = fxd_decode_int128(RD_P(r), RD_N(r), bits, is_signed, lo, hi, &used);
+    int s = fx_data_decode_int128(RD_P(r), RD_N(r), bits, is_signed, lo, hi, &used);
     if (!s) r->at += used;
     return s;
 }
 
-int fxd_read_f16(fxd_reader *r, uint16_t *bits) {
+int fx_data_read_f16(fx_data_reader *r, uint16_t *bits) {
     const uint8_t *p;
-    if (!bits) return FXD_INVALID_ARGUMENT;
-    int s = fxd_read_raw(r, 2, &p);
+    if (!bits) return FX_DATA_INVALID_ARGUMENT;
+    int s = fx_data_read_raw(r, 2, &p);
     if (s) return s;
     *bits = (uint16_t)(p[0] | p[1] << 8);
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_f32(fxd_reader *r, float *value) {
+int fx_data_read_f32(fx_data_reader *r, float *value) {
     const uint8_t *p;
-    if (!value) return FXD_INVALID_ARGUMENT;
-    int s = fxd_read_raw(r, 4, &p);
+    if (!value) return FX_DATA_INVALID_ARGUMENT;
+    int s = fx_data_read_raw(r, 4, &p);
     if (s) return s;
     uint32_t bits = load32(p);
     memcpy(value, &bits, 4);
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_f64(fxd_reader *r, double *value) {
+int fx_data_read_f64(fx_data_reader *r, double *value) {
     const uint8_t *p;
-    if (!value) return FXD_INVALID_ARGUMENT;
-    int s = fxd_read_raw(r, 8, &p);
+    if (!value) return FX_DATA_INVALID_ARGUMENT;
+    int s = fx_data_read_raw(r, 8, &p);
     if (s) return s;
     uint64_t bits = load64(p);
     memcpy(value, &bits, 8);
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_length(fxd_reader *r, uint64_t *length) {
-    if (!r) return FXD_INVALID_ARGUMENT;
+int fx_data_read_length(fx_data_reader *r, uint64_t *length) {
+    if (!r) return FX_DATA_INVALID_ARGUMENT;
     size_t used;
-    int s = fxd_varint_get(RD_P(r), RD_N(r), 64, length, &used);
+    int s = fx_data_varint_get(RD_P(r), RD_N(r), 64, length, &used);
     if (!s) r->at += used;
     return s;
 }
 
-int fxd_read_count(fxd_reader *r, size_t min_element_size, size_t *count) {
-    if (!r || !count) return FXD_INVALID_ARGUMENT;
+int fx_data_read_count(fx_data_reader *r, size_t min_element_size, size_t *count) {
+    if (!r || !count) return FX_DATA_INVALID_ARGUMENT;
     uint64_t n;
     size_t used;
     int s = decode_count(RD_P(r), RD_N(r), min_element_size, &n, &used);
     if (s) return s;
-    if (n > (uint64_t)SIZE_MAX) return FXD_TOO_MANY_ELEMENTS;
+    if (n > (uint64_t)SIZE_MAX) return FX_DATA_TOO_MANY_ELEMENTS;
     *count = (size_t)n;
     r->at += used;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_arm(fxd_reader *r, uint64_t arm_count, uint64_t *arm) {
-    if (!r) return FXD_INVALID_ARGUMENT;
+int fx_data_read_arm(fx_data_reader *r, uint64_t arm_count, uint64_t *arm) {
+    if (!r) return FX_DATA_INVALID_ARGUMENT;
     size_t used;
-    int s = fxd_decode_arm(RD_P(r), RD_N(r), arm_count, arm, &used);
+    int s = fx_data_decode_arm(RD_P(r), RD_N(r), arm_count, arm, &used);
     if (!s) r->at += used;
     return s;
 }
 
-int fxd_read_enum(fxd_reader *r, uint32_t bits, uint32_t is_signed, const int64_t *members, size_t member_count, size_t *index) {
-    if (!r || !index || (!members && member_count) || !bits || bits > 64) return FXD_INVALID_ARGUMENT;
+int fx_data_read_enum(fx_data_reader *r, uint32_t bits, uint32_t is_signed, const int64_t *members, size_t member_count, size_t *index) {
+    if (!r || !index || (!members && member_count) || !bits || bits > 64) return FX_DATA_INVALID_ARGUMENT;
     size_t used;
     int64_t v;
     int s;
@@ -1064,37 +1064,37 @@ int fxd_read_enum(fxd_reader *r, uint32_t bits, uint32_t is_signed, const int64_
         if (members[i] == v) {
             *index = i;
             r->at += used;
-            return FXD_OK;
+            return FX_DATA_OK;
         }
     }
-    return FXD_BAD_ENUM;
+    return FX_DATA_BAD_ENUM;
 }
 
-int fxd_read_bytes(fxd_reader *r, const uint8_t **bytes, size_t *length) {
-    if (!r || !bytes || !length) return FXD_INVALID_ARGUMENT;
+int fx_data_read_bytes(fx_data_reader *r, const uint8_t **bytes, size_t *length) {
+    if (!r || !bytes || !length) return FX_DATA_INVALID_ARGUMENT;
     size_t at = r->at, n;
-    int s = fxd_read_count(r, 1, &n);
+    int s = fx_data_read_count(r, 1, &n);
     if (s) return s;
-    s = fxd_read_raw(r, n, bytes);
+    s = fx_data_read_raw(r, n, bytes);
     if (s) {
         r->at = at;
         return s;
     }
     *length = n;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_ints(fxd_reader *r, void *values, size_t count, size_t stride, uint32_t bits, uint32_t is_signed) {
-    if (!r) return FXD_INVALID_ARGUMENT;
+int fx_data_read_ints(fx_data_reader *r, void *values, size_t count, size_t stride, uint32_t bits, uint32_t is_signed) {
+    if (!r) return FX_DATA_INVALID_ARGUMENT;
     size_t done, used;
-    int s = fxd_decode_ints(RD_P(r), RD_N(r), values, count, stride, bits, is_signed, &done, &used);
+    int s = fx_data_decode_ints(RD_P(r), RD_N(r), values, count, stride, bits, is_signed, &done, &used);
     if (!s) r->at += used;
     return s;
 }
 
-int fxd_read_f32s(fxd_reader *r, float *values, size_t count) {
-    if (!r || (!values && count)) return FXD_INVALID_ARGUMENT;
-    if (count > RD_N(r) / 4) return FXD_TRUNCATED;
+int fx_data_read_f32s(fx_data_reader *r, float *values, size_t count) {
+    if (!r || (!values && count)) return FX_DATA_INVALID_ARGUMENT;
+    if (count > RD_N(r) / 4) return FX_DATA_TRUNCATED;
     const uint8_t *p = RD_P(r);
     if (host_is_little()) {
         if (count) memcpy(values, p, count * 4);
@@ -1105,12 +1105,12 @@ int fxd_read_f32s(fxd_reader *r, float *values, size_t count) {
         }
     }
     r->at += count * 4;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_read_f64s(fxd_reader *r, double *values, size_t count) {
-    if (!r || (!values && count)) return FXD_INVALID_ARGUMENT;
-    if (count > RD_N(r) / 8) return FXD_TRUNCATED;
+int fx_data_read_f64s(fx_data_reader *r, double *values, size_t count) {
+    if (!r || (!values && count)) return FX_DATA_INVALID_ARGUMENT;
+    if (count > RD_N(r) / 8) return FX_DATA_TRUNCATED;
     const uint8_t *p = RD_P(r);
     if (host_is_little()) {
         if (count) memcpy(values, p, count * 8);
@@ -1121,7 +1121,7 @@ int fxd_read_f64s(fxd_reader *r, double *values, size_t count) {
         }
     }
     r->at += count * 8;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 /* ------------------------------------------------------------------ schema */
@@ -1133,7 +1133,7 @@ int fxd_read_f64s(fxd_reader *r, double *values, size_t count) {
  * description is short and the walker is for tools, not hot paths.
  */
 
-#define FXD_SCHEMA_MAX_DEPTH 256
+#define FX_DATA_SCHEMA_MAX_DEPTH 256
 
 typedef struct schema_parser {
     const char *s;
@@ -1196,9 +1196,9 @@ static int sp_name(schema_parser *p, const char *stops) {
 }
 
 static int walk_take(schema_walk *w, size_t k) {
-    if (w->n - w->at < k) return FXD_TRUNCATED;
+    if (w->n - w->at < k) return FX_DATA_TRUNCATED;
     w->at += k;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type *t);
@@ -1208,9 +1208,9 @@ static int parse_int(schema_parser *p, schema_walk *w, schema_type *t, int lenie
     char c = p->s[p->at];
     uint64_t bits;
     ++p->at;
-    if (!sp_digits(p, &bits)) return FXD_BAD_SCHEMA;
-    if (!lenient && (bits == 0 || bits > 128)) return FXD_BAD_SCHEMA;
-    if (bits > 65535) return FXD_BAD_SCHEMA;
+    if (!sp_digits(p, &bits)) return FX_DATA_BAD_SCHEMA;
+    if (!lenient && (bits == 0 || bits > 128)) return FX_DATA_BAD_SCHEMA;
+    if (bits > 65535) return FX_DATA_BAD_SCHEMA;
     t->kind = 'i';
     t->bits = (uint32_t)bits;
     t->min_size = 1;
@@ -1218,12 +1218,12 @@ static int parse_int(schema_parser *p, schema_walk *w, schema_type *t, int lenie
     if (w) {
         uint64_t lo, hi;
         size_t used;
-        if (bits == 0 || bits > 128) return FXD_BAD_SCHEMA;
-        int s = fxd_decode_int128(w->p + w->at, w->n - w->at, (uint32_t)bits, c == 'i', &lo, &hi, &used);
+        if (bits == 0 || bits > 128) return FX_DATA_BAD_SCHEMA;
+        int s = fx_data_decode_int128(w->p + w->at, w->n - w->at, (uint32_t)bits, c == 'i', &lo, &hi, &used);
         if (s) return s;
         w->at += used;
     }
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 /*
@@ -1238,8 +1238,8 @@ static int parse_fields(schema_parser *p, schema_walk *w, schema_type *t, int pa
     if (!sp_eat(p, "}")) {
         for (;;) {
             schema_type f;
-            if (!sp_name(p, ":,{}()")) return FXD_BAD_SCHEMA;
-            if (!sp_eat(p, ":")) return FXD_BAD_SCHEMA;
+            if (!sp_name(p, ":,{}()")) return FX_DATA_BAD_SCHEMA;
+            if (!sp_eat(p, ":")) return FX_DATA_BAD_SCHEMA;
             schema_walk *fw = (is_union && count != arm) ? 0 : w;
             int s = parse_type(p, fw, packed, &f);
             if (s) return s;
@@ -1253,14 +1253,14 @@ static int parse_fields(schema_parser *p, schema_walk *w, schema_type *t, int pa
             ++count;
             if (sp_eat(p, ",")) continue;
             if (sp_eat(p, "}")) break;
-            return FXD_BAD_SCHEMA;
+            return FX_DATA_BAD_SCHEMA;
         }
     }
     *count_out = count;
     t->min_size = is_union ? sat_add(1, smallest) : sum;
     t->allocates = allocates;
     t->bits = (bits_known && count) ? (uint32_t)(bit_sum > 65535 ? 65535 : bit_sum) : 0;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 /* Count a union's arms without walking anything, from just after "union{". */
@@ -1278,13 +1278,13 @@ static int walk_elements(schema_parser *p, schema_walk *w, int lenient, size_t e
         int s = parse_type(p, w, lenient, &again);
         if (s) return s;
     }
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type *t) {
     int s;
-    if (++p->depth > FXD_SCHEMA_MAX_DEPTH) return FXD_BAD_SCHEMA;
-    if (p->at >= p->n) return FXD_BAD_SCHEMA;
+    if (++p->depth > FX_DATA_SCHEMA_MAX_DEPTH) return FX_DATA_BAD_SCHEMA;
+    if (p->at >= p->n) return FX_DATA_BAD_SCHEMA;
     char c = p->s[p->at];
     t->bits = 0;
 
@@ -1294,8 +1294,8 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
         t->min_size = 1;
         t->allocates = 0;
         if (w) {
-            if (w->at >= w->n) return FXD_TRUNCATED;
-            if (w->p[w->at] > 1) return FXD_BAD_BOOL;
+            if (w->at >= w->n) return FX_DATA_TRUNCATED;
+            if (w->p[w->at] > 1) return FX_DATA_BAD_BOOL;
             w->at += 1;
         }
     } else if (sp_eat(p, "union{")) {
@@ -1304,11 +1304,11 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
             uint64_t arms;
             size_t used;
             if ((s = count_arms(p, &arms))) return s;
-            if ((s = fxd_decode_arm(w->p + w->at, w->n - w->at, arms, &arm, &used))) return s;
+            if ((s = fx_data_decode_arm(w->p + w->at, w->n - w->at, arms, &arm, &used))) return s;
             w->at += used;
         }
         if ((s = parse_fields(p, w, t, 0, 1, arm, &count))) return s;
-        if (count == 0) return FXD_BAD_SCHEMA;
+        if (count == 0) return FX_DATA_BAD_SCHEMA;
         t->kind = 'u';
         t->bits = 0;
     } else if (c == 'u' || c == 'i') {
@@ -1316,9 +1316,9 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
     } else if (c == 'f') {
         uint64_t bits;
         ++p->at;
-        if (!sp_digits(p, &bits)) return FXD_BAD_SCHEMA;
-        if (!lenient && bits != 16 && bits != 32 && bits != 64) return FXD_BAD_SCHEMA;
-        if (bits > 65535) return FXD_BAD_SCHEMA;
+        if (!sp_digits(p, &bits)) return FX_DATA_BAD_SCHEMA;
+        if (!lenient && bits != 16 && bits != 32 && bits != 64) return FX_DATA_BAD_SCHEMA;
+        if (bits > 65535) return FX_DATA_BAD_SCHEMA;
         t->kind = 'f';
         t->bits = (uint32_t)bits;
         t->min_size = bits / 8;
@@ -1326,18 +1326,18 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
         if (w && (s = walk_take(w, (size_t)(bits / 8)))) return s;
     } else if (sp_eat(p, "enum(")) {
         schema_type tag;
-        if (p->at >= p->n || (p->s[p->at] != 'u' && p->s[p->at] != 'i')) return FXD_BAD_SCHEMA;
+        if (p->at >= p->n || (p->s[p->at] != 'u' && p->s[p->at] != 'i')) return FX_DATA_BAD_SCHEMA;
         char sign = p->s[p->at];
         if ((s = parse_int(p, 0, &tag, 0))) return s;
-        if (!sp_eat(p, "){")) return FXD_BAD_SCHEMA;
+        if (!sp_eat(p, "){")) return FX_DATA_BAD_SCHEMA;
         uint64_t members = 0;
         if (!sp_eat(p, "}")) {
             for (;;) {
-                if (!sp_name(p, ",{}()")) return FXD_BAD_SCHEMA;
+                if (!sp_name(p, ",{}()")) return FX_DATA_BAD_SCHEMA;
                 ++members;
                 if (sp_eat(p, ",")) continue;
                 if (sp_eat(p, "}")) break;
-                return FXD_BAD_SCHEMA;
+                return FX_DATA_BAD_SCHEMA;
             }
         }
         t->kind = 'e';
@@ -1347,9 +1347,9 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
         if (w) {
             uint64_t lo, hi;
             size_t used;
-            s = fxd_decode_int128(w->p + w->at, w->n - w->at, tag.bits, sign == 'i', &lo, &hi, &used);
+            s = fx_data_decode_int128(w->p + w->at, w->n - w->at, tag.bits, sign == 'i', &lo, &hi, &used);
             if (s) return s;
-            if (w->dense_enums && (hi != 0 || lo >= members)) return FXD_BAD_ENUM;
+            if (w->dense_enums && (hi != 0 || lo >= members)) return FX_DATA_BAD_ENUM;
             w->at += used;
         }
     } else if (c == '?') {
@@ -1357,12 +1357,12 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
         ++p->at;
         /* An optional optional, or an optional slice, is refused. */
         if (p->at < p->n && (p->s[p->at] == '?' || (p->s[p->at] == '[' && p->at + 1 < p->n && p->s[p->at + 1] == ']')))
-            return FXD_BAD_SCHEMA;
+            return FX_DATA_BAD_SCHEMA;
         int present = 0;
         if (w) {
-            if (w->at >= w->n) return FXD_TRUNCATED;
+            if (w->at >= w->n) return FX_DATA_TRUNCATED;
             uint8_t b = w->p[w->at];
-            if (b > 1) return FXD_BAD_BOOL;
+            if (b > 1) return FX_DATA_BAD_BOOL;
             w->at += 1;
             present = b;
         }
@@ -1402,7 +1402,7 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
             t->allocates = 1;
         } else {
             uint64_t len;
-            if (!sp_digits(p, &len) || !sp_eat(p, "]")) return FXD_BAD_SCHEMA;
+            if (!sp_digits(p, &len) || !sp_eat(p, "]")) return FX_DATA_BAD_SCHEMA;
             size_t elem = p->at;
             if ((s = parse_type(p, 0, lenient, &child))) return s;
             /* An element of no bytes is nothing to walk, however many. */
@@ -1423,16 +1423,16 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
     } else if (sp_eat(p, "packed(")) {
         schema_type backing, fields;
         uint64_t count;
-        if (p->at >= p->n || (p->s[p->at] != 'u' && p->s[p->at] != 'i')) return FXD_BAD_SCHEMA;
+        if (p->at >= p->n || (p->s[p->at] != 'u' && p->s[p->at] != 'i')) return FX_DATA_BAD_SCHEMA;
         char sign = p->s[p->at];
         if ((s = parse_int(p, 0, &backing, 0))) return s;
-        if (!sp_eat(p, "){")) return FXD_BAD_SCHEMA;
+        if (!sp_eat(p, "){")) return FX_DATA_BAD_SCHEMA;
         if ((s = parse_fields(p, 0, &fields, 1, 0, UINT64_MAX, &count))) return s;
-        if (fields.bits && fields.bits != backing.bits) return FXD_BAD_SCHEMA;
+        if (fields.bits && fields.bits != backing.bits) return FX_DATA_BAD_SCHEMA;
         if (w) {
             uint64_t lo, hi;
             size_t used;
-            s = fxd_decode_int128(w->p + w->at, w->n - w->at, backing.bits, sign == 'i', &lo, &hi, &used);
+            s = fx_data_decode_int128(w->p + w->at, w->n - w->at, backing.bits, sign == 'i', &lo, &hi, &used);
             if (s) return s;
             w->at += used;
         }
@@ -1441,18 +1441,18 @@ static int parse_type(schema_parser *p, schema_walk *w, int lenient, schema_type
         t->min_size = 1;
         t->allocates = 0;
     } else {
-        return FXD_BAD_SCHEMA;
+        return FX_DATA_BAD_SCHEMA;
     }
     --p->depth;
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
 static int schema_run(const char *description, size_t length, schema_walk *w, schema_type *t) {
     schema_parser p = {description, length, 0, 0};
     int s = parse_type(&p, w, 0, t);
     if (s) return s;
-    if (p.at != p.n) return FXD_BAD_SCHEMA;
-    return FXD_OK;
+    if (p.at != p.n) return FX_DATA_BAD_SCHEMA;
+    return FX_DATA_OK;
 }
 
 /* How deeply the description nests: the most brackets open at once. */
@@ -1468,25 +1468,25 @@ static uint32_t schema_depth(const char *s, size_t n) {
     return most;
 }
 
-int fxd_schema_inspect(const char *description, size_t length, fxd_schema_info *info) {
-    if (!description || !info) return FXD_INVALID_ARGUMENT;
+int fx_data_schema_inspect(const char *description, size_t length, fx_data_schema_info *info) {
+    if (!description || !info) return FX_DATA_INVALID_ARGUMENT;
     schema_type t;
     int s = schema_run(description, length, 0, &t);
     if (s) return s;
-    info->fingerprint = fxd_fingerprint(description, length);
+    info->fingerprint = fx_data_fingerprint(description, length);
     info->minimum_size = t.min_size;
     info->allocates = t.allocates;
     info->depth = schema_depth(description, length);
-    return FXD_OK;
+    return FX_DATA_OK;
 }
 
-int fxd_schema_skip(const char *description, size_t length, const uint8_t *payload, size_t payload_length,
+int fx_data_schema_skip(const char *description, size_t length, const uint8_t *payload, size_t payload_length,
                     uint32_t enums_are_dense, size_t *consumed) {
-    if (!description || (!payload && payload_length) || !consumed) return FXD_INVALID_ARGUMENT;
+    if (!description || (!payload && payload_length) || !consumed) return FX_DATA_INVALID_ARGUMENT;
     schema_walk w = {payload, payload_length, 0, enums_are_dense};
     schema_type t;
     int s = schema_run(description, length, &w, &t);
     if (s) return s;
     *consumed = w.at;
-    return FXD_OK;
+    return FX_DATA_OK;
 }

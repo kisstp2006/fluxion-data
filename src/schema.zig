@@ -44,7 +44,7 @@ pub fn describe(comptime T: type) []const u8 {
 /// sixty-four and not thirty-two.
 ///
 /// Worked out by the compiler, so it costs nothing at run time; the C core's
-/// `fxd_fingerprint` is the same function for a description a program only
+/// `fx_data_fingerprint` is the same function for a description a program only
 /// has at run time, and the tests hold the two to each other.
 pub fn fingerprint(comptime T: type) u64 {
     return comptime blk: {
@@ -346,7 +346,7 @@ test "a fingerprint is the same number every time it is asked for" {
     // build could not read.
     try testing.expectEqual(fingerprint(Player), fingerprint(Player));
     const text = describe(Player);
-    try testing.expectEqual(c.fxd_fingerprint(text.ptr, text.len), fingerprint(Player));
+    try testing.expectEqual(c.fx_data_fingerprint(text.ptr, text.len), fingerprint(Player));
 }
 
 test "a packed struct is described by its bits, not confused with them" {

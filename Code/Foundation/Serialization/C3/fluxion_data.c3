@@ -65,63 +65,63 @@ struct SchemaInfo
 	uint depth;
 }
 
-extern fn uint fxd_abi_version();
-extern fn ZString fxd_status_name(CInt status);
-extern fn uint fxd_crc32(char* bytes, usz length);
-extern fn uint fxd_crc32_update(uint crc, char* bytes, usz length);
-extern fn ulong fxd_xxh64(char* bytes, usz length, ulong seed);
-extern fn ulong fxd_fingerprint(char* description, usz length);
-extern fn ulong fxd_zigzag(long value, uint bits);
-extern fn long fxd_unzigzag(ulong value, uint bits);
-extern fn usz fxd_varint_put(char* output, ulong value);
-extern fn usz fxd_varint_size(ulong value);
-extern fn CInt fxd_varint_get(char* bytes, usz length, uint bits, ulong* value, usz* consumed);
-extern fn usz fxd_encode_int128(char* output, ulong lo, ulong hi, uint bits, uint is_signed);
-extern fn CInt fxd_decode_int128(char* bytes, usz length, uint bits, uint is_signed, ulong* lo, ulong* hi, usz* consumed);
-extern fn CInt fxd_header_read(char* bytes, usz length, ulong* fingerprint, uint* flags);
-extern fn CInt fxd_frame_open(char* file, usz length, ulong expected, uint check_schema, char** payload, usz* payload_length, ulong* fingerprint);
+extern fn uint fx_data_abi_version();
+extern fn ZString fx_data_status_name(CInt status);
+extern fn uint fx_data_crc32(char* bytes, usz length);
+extern fn uint fx_data_crc32_update(uint crc, char* bytes, usz length);
+extern fn ulong fx_data_xxh64(char* bytes, usz length, ulong seed);
+extern fn ulong fx_data_fingerprint(char* description, usz length);
+extern fn ulong fx_data_zigzag(long value, uint bits);
+extern fn long fx_data_unzigzag(ulong value, uint bits);
+extern fn usz fx_data_varint_put(char* output, ulong value);
+extern fn usz fx_data_varint_size(ulong value);
+extern fn CInt fx_data_varint_get(char* bytes, usz length, uint bits, ulong* value, usz* consumed);
+extern fn usz fx_data_encode_int128(char* output, ulong lo, ulong hi, uint bits, uint is_signed);
+extern fn CInt fx_data_decode_int128(char* bytes, usz length, uint bits, uint is_signed, ulong* lo, ulong* hi, usz* consumed);
+extern fn CInt fx_data_header_read(char* bytes, usz length, ulong* fingerprint, uint* flags);
+extern fn CInt fx_data_frame_open(char* file, usz length, ulong expected, uint check_schema, char** payload, usz* payload_length, ulong* fingerprint);
 
-extern fn void fxd_writer_init_fixed(CWriter* w, char* buffer, usz capacity);
-extern fn void fxd_writer_init_alloc(CWriter* w, ReallocFn realloc_fn, void* context);
-extern fn void fxd_writer_release(CWriter* w);
-extern fn CInt fxd_write_raw(CWriter* w, void* bytes, usz length);
-extern fn CInt fxd_write_bool(CWriter* w, uint value);
-extern fn CInt fxd_write_optional(CWriter* w, uint present);
-extern fn CInt fxd_write_uint(CWriter* w, ulong value, uint bits);
-extern fn CInt fxd_write_int(CWriter* w, long value, uint bits);
-extern fn CInt fxd_write_int128(CWriter* w, ulong lo, ulong hi, uint bits, uint is_signed);
-extern fn CInt fxd_write_f16(CWriter* w, ushort bits);
-extern fn CInt fxd_write_f32(CWriter* w, float value);
-extern fn CInt fxd_write_f64(CWriter* w, double value);
-extern fn CInt fxd_write_length(CWriter* w, ulong length);
-extern fn CInt fxd_write_bytes(CWriter* w, void* bytes, usz length);
-extern fn CInt fxd_write_ints(CWriter* w, void* values, usz count, usz stride, uint bits, uint is_signed);
-extern fn CInt fxd_write_f32s(CWriter* w, float* values, usz count);
-extern fn CInt fxd_write_f64s(CWriter* w, double* values, usz count);
-extern fn CInt fxd_write_frame_begin(CWriter* w, usz* frame_start);
-extern fn CInt fxd_write_frame_end(CWriter* w, usz frame_start, ulong fingerprint, uint checksum);
+extern fn void fx_data_writer_init_fixed(CWriter* w, char* buffer, usz capacity);
+extern fn void fx_data_writer_init_alloc(CWriter* w, ReallocFn realloc_fn, void* context);
+extern fn void fx_data_writer_release(CWriter* w);
+extern fn CInt fx_data_write_raw(CWriter* w, void* bytes, usz length);
+extern fn CInt fx_data_write_bool(CWriter* w, uint value);
+extern fn CInt fx_data_write_optional(CWriter* w, uint present);
+extern fn CInt fx_data_write_uint(CWriter* w, ulong value, uint bits);
+extern fn CInt fx_data_write_int(CWriter* w, long value, uint bits);
+extern fn CInt fx_data_write_int128(CWriter* w, ulong lo, ulong hi, uint bits, uint is_signed);
+extern fn CInt fx_data_write_f16(CWriter* w, ushort bits);
+extern fn CInt fx_data_write_f32(CWriter* w, float value);
+extern fn CInt fx_data_write_f64(CWriter* w, double value);
+extern fn CInt fx_data_write_length(CWriter* w, ulong length);
+extern fn CInt fx_data_write_bytes(CWriter* w, void* bytes, usz length);
+extern fn CInt fx_data_write_ints(CWriter* w, void* values, usz count, usz stride, uint bits, uint is_signed);
+extern fn CInt fx_data_write_f32s(CWriter* w, float* values, usz count);
+extern fn CInt fx_data_write_f64s(CWriter* w, double* values, usz count);
+extern fn CInt fx_data_write_frame_begin(CWriter* w, usz* frame_start);
+extern fn CInt fx_data_write_frame_end(CWriter* w, usz frame_start, ulong fingerprint, uint checksum);
 
-extern fn void fxd_reader_init(CReader* r, char* bytes, usz length);
-extern fn CInt fxd_read_raw(CReader* r, usz length, char** bytes);
-extern fn CInt fxd_read_bool(CReader* r, char* value);
-extern fn CInt fxd_read_optional(CReader* r, char* present);
-extern fn CInt fxd_read_uint(CReader* r, uint bits, ulong* value);
-extern fn CInt fxd_read_int(CReader* r, uint bits, long* value);
-extern fn CInt fxd_read_int128(CReader* r, uint bits, uint is_signed, ulong* lo, ulong* hi);
-extern fn CInt fxd_read_f16(CReader* r, ushort* bits);
-extern fn CInt fxd_read_f32(CReader* r, float* value);
-extern fn CInt fxd_read_f64(CReader* r, double* value);
-extern fn CInt fxd_read_length(CReader* r, ulong* length);
-extern fn CInt fxd_read_count(CReader* r, usz min_element_size, usz* count);
-extern fn CInt fxd_read_arm(CReader* r, ulong arm_count, ulong* arm);
-extern fn CInt fxd_read_enum(CReader* r, uint bits, uint is_signed, long* members, usz member_count, usz* index);
-extern fn CInt fxd_read_bytes(CReader* r, char** bytes, usz* length);
-extern fn CInt fxd_read_ints(CReader* r, void* values, usz count, usz stride, uint bits, uint is_signed);
-extern fn CInt fxd_read_f32s(CReader* r, float* values, usz count);
-extern fn CInt fxd_read_f64s(CReader* r, double* values, usz count);
+extern fn void fx_data_reader_init(CReader* r, char* bytes, usz length);
+extern fn CInt fx_data_read_raw(CReader* r, usz length, char** bytes);
+extern fn CInt fx_data_read_bool(CReader* r, char* value);
+extern fn CInt fx_data_read_optional(CReader* r, char* present);
+extern fn CInt fx_data_read_uint(CReader* r, uint bits, ulong* value);
+extern fn CInt fx_data_read_int(CReader* r, uint bits, long* value);
+extern fn CInt fx_data_read_int128(CReader* r, uint bits, uint is_signed, ulong* lo, ulong* hi);
+extern fn CInt fx_data_read_f16(CReader* r, ushort* bits);
+extern fn CInt fx_data_read_f32(CReader* r, float* value);
+extern fn CInt fx_data_read_f64(CReader* r, double* value);
+extern fn CInt fx_data_read_length(CReader* r, ulong* length);
+extern fn CInt fx_data_read_count(CReader* r, usz min_element_size, usz* count);
+extern fn CInt fx_data_read_arm(CReader* r, ulong arm_count, ulong* arm);
+extern fn CInt fx_data_read_enum(CReader* r, uint bits, uint is_signed, long* members, usz member_count, usz* index);
+extern fn CInt fx_data_read_bytes(CReader* r, char** bytes, usz* length);
+extern fn CInt fx_data_read_ints(CReader* r, void* values, usz count, usz stride, uint bits, uint is_signed);
+extern fn CInt fx_data_read_f32s(CReader* r, float* values, usz count);
+extern fn CInt fx_data_read_f64s(CReader* r, double* values, usz count);
 
-extern fn CInt fxd_schema_inspect(char* description, usz length, SchemaInfo* info);
-extern fn CInt fxd_schema_skip(char* description, usz length, char* payload, usz payload_length, uint enums_are_dense, usz* consumed);
+extern fn CInt fx_data_schema_inspect(char* description, usz length, SchemaInfo* info);
+extern fn CInt fx_data_schema_skip(char* description, usz length, char* payload, usz payload_length, uint enums_are_dense, usz* consumed);
 
 // ------------------------------------------------------------------ status
 
@@ -144,7 +144,7 @@ excuse
 }
 
 <*
- The excuse for a non-zero fxd_status.
+ The excuse for a non-zero fx_data_status.
 *>
 fn fault status_fault(CInt status)
 {
@@ -172,25 +172,25 @@ macro void? check(CInt status) @local
 	if (status != 0) return status_fault(status)~;
 }
 
-fn ZString status_name(CInt status) => fxd_status_name(status);
-fn uint abi_version() => fxd_abi_version();
+fn ZString status_name(CInt status) => fx_data_status_name(status);
+fn uint abi_version() => fx_data_abi_version();
 
 // ---------------------------------------------- checksums and fingerprints
 
-fn uint crc32(char[] bytes) => fxd_crc32(bytes.ptr, bytes.len);
-fn uint crc32_update(uint crc, char[] more) => fxd_crc32_update(crc, more.ptr, more.len);
-fn ulong xxh64(char[] bytes, ulong seed = 0) => fxd_xxh64(bytes.ptr, bytes.len, seed);
+fn uint crc32(char[] bytes) => fx_data_crc32(bytes.ptr, bytes.len);
+fn uint crc32_update(uint crc, char[] more) => fx_data_crc32_update(crc, more.ptr, more.len);
+fn ulong xxh64(char[] bytes, ulong seed = 0) => fx_data_xxh64(bytes.ptr, bytes.len, seed);
 
 <*
  The number a schema description is known by: what the Zig module's
  `fingerprintOf` gives for the type the description describes.
 *>
-fn ulong fingerprint(String description) => fxd_fingerprint(description.ptr, description.len);
+fn ulong fingerprint(String description) => fx_data_fingerprint(description.ptr, description.len);
 
 fn SchemaInfo? inspect(String description)
 {
 	SchemaInfo info;
-	check(fxd_schema_inspect(description.ptr, description.len, &info))!;
+	check(fx_data_schema_inspect(description.ptr, description.len, &info))!;
 	return info;
 }
 
@@ -201,15 +201,15 @@ fn SchemaInfo? inspect(String description)
 fn usz? skip(String description, char[] payload, bool enums_are_dense = true)
 {
 	usz consumed;
-	check(fxd_schema_skip(description.ptr, description.len, payload.ptr, payload.len, enums_are_dense ? 1 : 0, &consumed))!;
+	check(fx_data_schema_skip(description.ptr, description.len, payload.ptr, payload.len, enums_are_dense ? 1 : 0, &consumed))!;
 	return consumed;
 }
 
 // -------------------------------------------------------------- integers
 
-fn ulong zigzag(long value, uint bits = 64) => fxd_zigzag(value, bits);
-fn long unzigzag(ulong value, uint bits = 64) => fxd_unzigzag(value, bits);
-fn usz varint_size(ulong value) => fxd_varint_size(value);
+fn ulong zigzag(long value, uint bits = 64) => fx_data_zigzag(value, bits);
+fn long unzigzag(ulong value, uint bits = 64) => fx_data_unzigzag(value, bits);
+fn usz varint_size(ulong value) => fx_data_varint_size(value);
 
 <*
  An integer of `bits` as the format writes it, into `output` (which needs
@@ -219,7 +219,7 @@ fn usz? encode_int(char[] output, int128 value, uint bits, bool is_signed)
 {
 	char[MAX_INT_SIZE] tmp;
 	uint128 raw = (uint128)value;
-	usz n = fxd_encode_int128(&tmp, (ulong)raw, (ulong)(raw >> 64), bits, is_signed ? 1 : 0);
+	usz n = fx_data_encode_int128(&tmp, (ulong)raw, (ulong)(raw >> 64), bits, is_signed ? 1 : 0);
 	if (n == 0) return INVALID_ARGUMENT~;
 	if (n > output.len) return NO_SPACE~;
 	output[:n] = tmp[:n];
@@ -231,7 +231,7 @@ fn int128? decode_int(char[] bytes, uint bits, bool is_signed, usz* consumed = n
 	ulong lo;
 	ulong hi;
 	usz used;
-	check(fxd_decode_int128(bytes.ptr, bytes.len, bits, is_signed ? 1 : 0, &lo, &hi, &used))!;
+	check(fx_data_decode_int128(bytes.ptr, bytes.len, bits, is_signed ? 1 : 0, &lo, &hi, &used))!;
 	if (consumed) *consumed = used;
 	return (int128)(((uint128)hi << 64) | (uint128)lo);
 }
@@ -244,7 +244,7 @@ fn int128? decode_int(char[] bytes, uint bits, bool is_signed, usz* consumed = n
 fn ulong? schema_of(char[] file)
 {
 	ulong fp;
-	check(fxd_header_read(file.ptr, file.len, &fp, null))!;
+	check(fx_data_header_read(file.ptr, file.len, &fp, null))!;
 	return fp;
 }
 
@@ -255,7 +255,7 @@ fn char[]? open(char[] file, ulong expected)
 {
 	char* payload;
 	usz length;
-	check(fxd_frame_open(file.ptr, file.len, expected, 1, &payload, &length, null))!;
+	check(fx_data_frame_open(file.ptr, file.len, expected, 1, &payload, &length, null))!;
 	return payload[:length];
 }
 
@@ -283,17 +283,17 @@ struct Writer
 
 fn void Writer.init(&self)
 {
-	fxd_writer_init_alloc(&self.c, &heap_realloc, null);
+	fx_data_writer_init_alloc(&self.c, &heap_realloc, null);
 	self.frame_start = 0;
 }
 
 fn void Writer.init_fixed(&self, char[] buffer)
 {
-	fxd_writer_init_fixed(&self.c, buffer.ptr, buffer.len);
+	fx_data_writer_init_fixed(&self.c, buffer.ptr, buffer.len);
 	self.frame_start = 0;
 }
 
-fn void Writer.free(&self) => fxd_writer_release(&self.c);
+fn void Writer.free(&self) => fx_data_writer_release(&self.c);
 
 fn char[] Writer.written(&self) => self.c.bytes[:self.c.length];
 fn usz Writer.len(&self) => self.c.length;
@@ -307,42 +307,42 @@ fn void Writer.clear(&self)
 	self.c.status = 0;
 }
 
-fn void? Writer.write_bool(&self, bool value) => check(fxd_write_bool(&self.c, value ? 1 : 0));
-fn void? Writer.write_optional(&self, bool present) => check(fxd_write_optional(&self.c, present ? 1 : 0));
-fn void? Writer.write_uint(&self, ulong value, uint bits) => check(fxd_write_uint(&self.c, value, bits));
-fn void? Writer.write_int(&self, long value, uint bits) => check(fxd_write_int(&self.c, value, bits));
+fn void? Writer.write_bool(&self, bool value) => check(fx_data_write_bool(&self.c, value ? 1 : 0));
+fn void? Writer.write_optional(&self, bool present) => check(fx_data_write_optional(&self.c, present ? 1 : 0));
+fn void? Writer.write_uint(&self, ulong value, uint bits) => check(fx_data_write_uint(&self.c, value, bits));
+fn void? Writer.write_int(&self, long value, uint bits) => check(fx_data_write_int(&self.c, value, bits));
 
 fn void? Writer.write_uint128(&self, uint128 value, uint bits = 128)
 {
-	return check(fxd_write_int128(&self.c, (ulong)value, (ulong)(value >> 64), bits, 0));
+	return check(fx_data_write_int128(&self.c, (ulong)value, (ulong)(value >> 64), bits, 0));
 }
 
 fn void? Writer.write_int128(&self, int128 value, uint bits = 128)
 {
 	uint128 raw = (uint128)value;
-	return check(fxd_write_int128(&self.c, (ulong)raw, (ulong)(raw >> 64), bits, 1));
+	return check(fx_data_write_int128(&self.c, (ulong)raw, (ulong)(raw >> 64), bits, 1));
 }
 
-fn void? Writer.write_f16(&self, ushort bits) => check(fxd_write_f16(&self.c, bits));
-fn void? Writer.write_f32(&self, float value) => check(fxd_write_f32(&self.c, value));
-fn void? Writer.write_f64(&self, double value) => check(fxd_write_f64(&self.c, value));
+fn void? Writer.write_f16(&self, ushort bits) => check(fx_data_write_f16(&self.c, bits));
+fn void? Writer.write_f32(&self, float value) => check(fx_data_write_f32(&self.c, value));
+fn void? Writer.write_f64(&self, double value) => check(fx_data_write_f64(&self.c, value));
 
 <*
  A slice's length, or a union's arm.
 *>
-fn void? Writer.write_length(&self, ulong length) => check(fxd_write_length(&self.c, length));
-fn void? Writer.write_arm(&self, ulong arm) => check(fxd_write_length(&self.c, arm));
+fn void? Writer.write_length(&self, ulong length) => check(fx_data_write_length(&self.c, length));
+fn void? Writer.write_arm(&self, ulong arm) => check(fx_data_write_length(&self.c, arm));
 
 <*
  Bytes with no length before them: an array's.
 *>
-fn void? Writer.write_raw(&self, char[] bytes) => check(fxd_write_raw(&self.c, bytes.ptr, bytes.len));
+fn void? Writer.write_raw(&self, char[] bytes) => check(fx_data_write_raw(&self.c, bytes.ptr, bytes.len));
 
 <*
  A []u8: its length, then the bytes.
 *>
-fn void? Writer.write_bytes(&self, char[] bytes) => check(fxd_write_bytes(&self.c, bytes.ptr, bytes.len));
-fn void? Writer.write_string(&self, String text) => check(fxd_write_bytes(&self.c, text.ptr, text.len));
+fn void? Writer.write_bytes(&self, char[] bytes) => check(fx_data_write_bytes(&self.c, bytes.ptr, bytes.len));
+fn void? Writer.write_string(&self, String text) => check(fx_data_write_bytes(&self.c, text.ptr, text.len));
 
 <*
  A run of integers, each `stride` bytes apart in memory and `bits` wide, as
@@ -350,7 +350,7 @@ fn void? Writer.write_string(&self, String text) => check(fxd_write_bytes(&self.
 *>
 fn void? Writer.write_ints(&self, void* values, usz count, usz stride, uint bits, bool is_signed)
 {
-	return check(fxd_write_ints(&self.c, values, count, stride, bits, is_signed ? 1 : 0));
+	return check(fx_data_write_ints(&self.c, values, count, stride, bits, is_signed ? 1 : 0));
 }
 
 fn void? Writer.write_u32s(&self, uint[] values) => self.write_ints(values.ptr, values.len, 4, 32, false);
@@ -359,20 +359,20 @@ fn void? Writer.write_u16s(&self, ushort[] values) => self.write_ints(values.ptr
 fn void? Writer.write_i16s(&self, short[] values) => self.write_ints(values.ptr, values.len, 2, 16, true);
 fn void? Writer.write_u64s(&self, ulong[] values) => self.write_ints(values.ptr, values.len, 8, 64, false);
 fn void? Writer.write_i64s(&self, long[] values) => self.write_ints(values.ptr, values.len, 8, 64, true);
-fn void? Writer.write_f32s(&self, float[] values) => check(fxd_write_f32s(&self.c, values.ptr, values.len));
-fn void? Writer.write_f64s(&self, double[] values) => check(fxd_write_f64s(&self.c, values.ptr, values.len));
+fn void? Writer.write_f32s(&self, float[] values) => check(fx_data_write_f32s(&self.c, values.ptr, values.len));
+fn void? Writer.write_f64s(&self, double[] values) => check(fx_data_write_f64s(&self.c, values.ptr, values.len));
 
 <*
  Start a whole file: room for the header.
 *>
-fn void? Writer.begin_frame(&self) => check(fxd_write_frame_begin(&self.c, &self.frame_start));
+fn void? Writer.begin_frame(&self) => check(fx_data_write_frame_begin(&self.c, &self.frame_start));
 
 <*
  End it: the header written, and the CRC-32 after the payload.
 *>
 fn void? Writer.end_frame(&self, ulong fingerprint, bool checksum = true)
 {
-	return check(fxd_write_frame_end(&self.c, self.frame_start, fingerprint, checksum ? 1 : 0));
+	return check(fx_data_write_frame_end(&self.c, self.frame_start, fingerprint, checksum ? 1 : 0));
 }
 
 // ----------------------------------------------------------------- reader
@@ -389,7 +389,7 @@ struct Reader
 fn Reader reader(char[] payload)
 {
 	Reader r;
-	fxd_reader_init(&r.c, payload.ptr, payload.len);
+	fx_data_reader_init(&r.c, payload.ptr, payload.len);
 	return r;
 }
 
@@ -409,28 +409,28 @@ fn bool Reader.at_end(&self) => self.c.at == self.c.length;
 fn bool? Reader.read_bool(&self)
 {
 	char v;
-	check(fxd_read_bool(&self.c, &v))!;
+	check(fx_data_read_bool(&self.c, &v))!;
 	return v != 0;
 }
 
 fn bool? Reader.read_optional(&self)
 {
 	char v;
-	check(fxd_read_optional(&self.c, &v))!;
+	check(fx_data_read_optional(&self.c, &v))!;
 	return v != 0;
 }
 
 fn ulong? Reader.read_uint(&self, uint bits)
 {
 	ulong v;
-	check(fxd_read_uint(&self.c, bits, &v))!;
+	check(fx_data_read_uint(&self.c, bits, &v))!;
 	return v;
 }
 
 fn long? Reader.read_int(&self, uint bits)
 {
 	long v;
-	check(fxd_read_int(&self.c, bits, &v))!;
+	check(fx_data_read_int(&self.c, bits, &v))!;
 	return v;
 }
 
@@ -438,7 +438,7 @@ fn uint128? Reader.read_uint128(&self, uint bits = 128)
 {
 	ulong lo;
 	ulong hi;
-	check(fxd_read_int128(&self.c, bits, 0, &lo, &hi))!;
+	check(fx_data_read_int128(&self.c, bits, 0, &lo, &hi))!;
 	return ((uint128)hi << 64) | (uint128)lo;
 }
 
@@ -446,28 +446,28 @@ fn int128? Reader.read_int128(&self, uint bits = 128)
 {
 	ulong lo;
 	ulong hi;
-	check(fxd_read_int128(&self.c, bits, 1, &lo, &hi))!;
+	check(fx_data_read_int128(&self.c, bits, 1, &lo, &hi))!;
 	return (int128)(((uint128)hi << 64) | (uint128)lo);
 }
 
 fn ushort? Reader.read_f16(&self)
 {
 	ushort v;
-	check(fxd_read_f16(&self.c, &v))!;
+	check(fx_data_read_f16(&self.c, &v))!;
 	return v;
 }
 
 fn float? Reader.read_f32(&self)
 {
 	float v;
-	check(fxd_read_f32(&self.c, &v))!;
+	check(fx_data_read_f32(&self.c, &v))!;
 	return v;
 }
 
 fn double? Reader.read_f64(&self)
 {
 	double v;
-	check(fxd_read_f64(&self.c, &v))!;
+	check(fx_data_read_f64(&self.c, &v))!;
 	return v;
 }
 
@@ -477,7 +477,7 @@ fn double? Reader.read_f64(&self)
 fn ulong? Reader.read_length(&self)
 {
 	ulong v;
-	check(fxd_read_length(&self.c, &v))!;
+	check(fx_data_read_length(&self.c, &v))!;
 	return v;
 }
 
@@ -488,7 +488,7 @@ fn ulong? Reader.read_length(&self)
 fn usz? Reader.read_count(&self, usz min_element_size = 1)
 {
 	usz v;
-	check(fxd_read_count(&self.c, min_element_size, &v))!;
+	check(fx_data_read_count(&self.c, min_element_size, &v))!;
 	return v;
 }
 
@@ -498,7 +498,7 @@ fn usz? Reader.read_count(&self, usz min_element_size = 1)
 fn ulong? Reader.read_arm(&self, ulong arm_count)
 {
 	ulong v;
-	check(fxd_read_arm(&self.c, arm_count, &v))!;
+	check(fx_data_read_arm(&self.c, arm_count, &v))!;
 	return v;
 }
 
@@ -509,7 +509,7 @@ fn ulong? Reader.read_arm(&self, ulong arm_count)
 fn usz? Reader.read_enum(&self, uint bits, bool is_signed, long[] members)
 {
 	usz v;
-	check(fxd_read_enum(&self.c, bits, is_signed ? 1 : 0, members.ptr, members.len, &v))!;
+	check(fx_data_read_enum(&self.c, bits, is_signed ? 1 : 0, members.ptr, members.len, &v))!;
 	return v;
 }
 
@@ -519,7 +519,7 @@ fn usz? Reader.read_enum(&self, uint bits, bool is_signed, long[] members)
 fn char[]? Reader.read_raw(&self, usz length)
 {
 	char* p;
-	check(fxd_read_raw(&self.c, length, &p))!;
+	check(fx_data_read_raw(&self.c, length, &p))!;
 	return p[:length];
 }
 
@@ -530,7 +530,7 @@ fn char[]? Reader.read_bytes(&self)
 {
 	char* p;
 	usz n;
-	check(fxd_read_bytes(&self.c, &p, &n))!;
+	check(fx_data_read_bytes(&self.c, &p, &n))!;
 	return p[:n];
 }
 
@@ -538,7 +538,7 @@ fn String? Reader.read_string(&self) => (String)self.read_bytes();
 
 fn void? Reader.read_ints(&self, void* values, usz count, usz stride, uint bits, bool is_signed)
 {
-	return check(fxd_read_ints(&self.c, values, count, stride, bits, is_signed ? 1 : 0));
+	return check(fx_data_read_ints(&self.c, values, count, stride, bits, is_signed ? 1 : 0));
 }
 
 fn void? Reader.read_u32s(&self, uint[] values) => self.read_ints(values.ptr, values.len, 4, 32, false);
@@ -547,5 +547,5 @@ fn void? Reader.read_u16s(&self, ushort[] values) => self.read_ints(values.ptr, 
 fn void? Reader.read_i16s(&self, short[] values) => self.read_ints(values.ptr, values.len, 2, 16, true);
 fn void? Reader.read_u64s(&self, ulong[] values) => self.read_ints(values.ptr, values.len, 8, 64, false);
 fn void? Reader.read_i64s(&self, long[] values) => self.read_ints(values.ptr, values.len, 8, 64, true);
-fn void? Reader.read_f32s(&self, float[] values) => check(fxd_read_f32s(&self.c, values.ptr, values.len));
-fn void? Reader.read_f64s(&self, double[] values) => check(fxd_read_f64s(&self.c, values.ptr, values.len));
+fn void? Reader.read_f32s(&self, float[] values) => check(fx_data_read_f32s(&self.c, values.ptr, values.len));
+fn void? Reader.read_f64s(&self, double[] values) => check(fx_data_read_f64s(&self.c, values.ptr, values.len));

@@ -64,11 +64,11 @@ pub const Cursor = struct {
         if (info.bits > 8) return self.field(T);
         var raw: u64 = undefined;
         var used: usize = undefined;
-        try native.readStatus(c.fxd_varint_get(self.rest(), self.remaining(), info.bits, &raw, &used));
+        try native.readStatus(c.fx_data_varint_get(self.rest(), self.remaining(), info.bits, &raw, &used));
         self.at += used;
         return switch (info.signedness) {
             .unsigned => @intCast(raw),
-            .signed => @intCast(c.fxd_unzigzag(raw, info.bits)),
+            .signed => @intCast(c.fx_data_unzigzag(raw, info.bits)),
         };
     }
 
@@ -81,13 +81,13 @@ pub const Cursor = struct {
             switch (info.signedness) {
                 .unsigned => {
                     var v: u64 = undefined;
-                    try native.readStatus(c.fxd_decode_uint(self.rest(), self.remaining(), info.bits, &v, &used));
+                    try native.readStatus(c.fx_data_decode_uint(self.rest(), self.remaining(), info.bits, &v, &used));
                     self.at += used;
                     return @intCast(v);
                 },
                 .signed => {
                     var v: i64 = undefined;
-                    try native.readStatus(c.fxd_decode_int(self.rest(), self.remaining(), info.bits, &v, &used));
+                    try native.readStatus(c.fx_data_decode_int(self.rest(), self.remaining(), info.bits, &v, &used));
                     self.at += used;
                     return @intCast(v);
                 },
@@ -95,7 +95,7 @@ pub const Cursor = struct {
         }
         var lo: u64 = undefined;
         var hi: u64 = undefined;
-        try native.readStatus(c.fxd_decode_int128(self.rest(), self.remaining(), info.bits, @intFromBool(info.signedness == .signed), &lo, &hi, &used));
+        try native.readStatus(c.fx_data_decode_int128(self.rest(), self.remaining(), info.bits, @intFromBool(info.signedness == .signed), &lo, &hi, &used));
         self.at += used;
         const wide: u128 = @as(u128, hi) << 64 | lo;
         return @intCast(@as(@Int(info.signedness, 128), @bitCast(wide)));
@@ -180,7 +180,7 @@ pub fn value(comptime T: type, cursor: *Cursor, gpa: Allocator) Error!T {
             const arms = fx_meta.unionFields(info);
             var index: u64 = undefined;
             var used: usize = undefined;
-            try native.readStatus(c.fxd_decode_arm(cursor.rest(), cursor.remaining(), arms.len, &index, &used));
+            try native.readStatus(c.fx_data_decode_arm(cursor.rest(), cursor.remaining(), arms.len, &index, &used));
             cursor.at += used;
             inline for (arms, 0..) |field, i| {
                 if (index == i) {
@@ -207,7 +207,7 @@ fn ints(comptime Child: type, cursor: *Cursor, out: []Child) Error!void {
     const info = @typeInfo(Child).int;
     var done: usize = undefined;
     var used: usize = undefined;
-    try native.readStatus(c.fxd_decode_ints(cursor.rest(), cursor.remaining(), out.ptr, out.len, @sizeOf(Child), info.bits, @intFromBool(info.signedness == .signed), &done, &used));
+    try native.readStatus(c.fx_data_decode_ints(cursor.rest(), cursor.remaining(), out.ptr, out.len, @sizeOf(Child), info.bits, @intFromBool(info.signedness == .signed), &done, &used));
     cursor.at += used;
 }
 
@@ -218,7 +218,7 @@ fn slice(comptime Child: type, cursor: *Cursor, gpa: Allocator) Error![]Child {
     const smallest = comptime @max(1, schema.minimumSize(Child));
     var claimed: u64 = undefined;
     var used: usize = undefined;
-    try native.readStatus(c.fxd_decode_count(cursor.rest(), cursor.remaining(), smallest, &claimed, &used));
+    try native.readStatus(c.fx_data_decode_count(cursor.rest(), cursor.remaining(), smallest, &claimed, &used));
     cursor.at += used;
     const length: usize = @intCast(claimed);
 
